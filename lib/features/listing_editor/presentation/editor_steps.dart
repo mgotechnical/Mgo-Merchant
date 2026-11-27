@@ -1,0 +1,711 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../app/theme/app_colors.dart';
+import '../../../app/theme/app_spacing.dart';
+import '../../../core/errors/app_exception.dart';
+import '../../../core/media/photo_picker_service.dart';
+import '../../../core/models/catalog_config.dart';
+import '../../../core/models/listing.dart';
+import '../../../core/models/money.dart';
+import '../../../core/models/tone.dart';
+import '../../../core/rules/listing_rules.dart';
+import '../../../core/utils/formatters.dart';
+import '../../../shared/widgets/cards.dart';
+import '../../../shared/widgets/chips.dart';
+import '../../../shared/widgets/jewellery.dart';
+import '../../../shared/widgets/sheets.dart';
+import '../providers/editor_controller.dart';
+
+const _stepPadding = EdgeInsets.all(AppSpacing.page);
+
+class CategoryStep extends StatelessWidget {
+  const CategoryStep({
+    super.key,
+    required this.state,
+    required this.controller,
+    required this.config,
+  });
+
+  final EditorState state;
+  final EditorController controller;
+  final AppConfig config;
+
+  @override
+  Widget build(BuildContext context) {
+    final content = state.content;
+    final category = config.category(content.categoryId);
+    return ListView(
+      padding: _stepPadding,
+      children: [
+        FieldCard(
+          label: 'Metal',
+          required: true,
+          error: state.errors[ErrorKeys.metal],
+          child: ChipSelector<MetalType>(
+            selected: content.metal,
+            items: [for (final m in MetalType.values) ChoiceItem(m, m.label)],
+            onSelected: (metal) => controller.edit(
+              content.withMetal(metal),
+              fixed: [ErrorKeys.metal, ErrorKeys.category],
+            ),
+          ),
+        ),
+        FieldCard(
+          label: 'Category',
+          required: true,
+          error: state.errors[ErrorKeys.category],
+          child: content.metal == null
+              ? const Padding(
+                  padding: EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                  child: Text('Choose a metal first.'),
+                )
+              : ChipSelector<String>(
+                  selected: content.categoryId,
+                  items: [
+                    for (final c in config.categoriesFor(content.metal))
+                      ChoiceItem(c.id, c.name),
+                  ],
+                  onSelected: (id) => controller.edit(
+                    content.withCategory(id),
+                    fixed: [ErrorKeys.category],
+                  ),
+                ),
+        ),
+        if (category != null && category.subcategories.isNotEmpty)
+          FieldCard(
+            label: 'Subcategory (optional)',
+            child: ChipSelector<String>(
+              selected: content.subcategoryId,
+              items: [
+                for (final s in category.subcategories)
+                  ChoiceItem(s.id, s.name),
+              ],
+              onSelected: (id) =>
+                  controller.edit(content.copyWith(subcategoryId: id)),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// One schema-driven input.
+class SchemaField extends StatelessWidget {
+  const SchemaField({
+    super.key,
+    required this.spec,
+    required this.state,
+    required this.controller,
+  });
+
+  final FieldSpec spec;
+  final EditorState state;
+  final EditorController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = state.content.values[spec.field] ?? '';
+    final error = state.errors[spec.field.wire];
+
+    if (spec.kind == FieldKind.choice) {
+      return FieldCard(
+        label: spec.field.label,
+        required: spec.required,
+        error: error,
+        child: ChipSelector<String>(
+          selected: value,
+          items: [for (final o in spec.options) ChoiceItem(o.value, o.label)],
+          onSelected: (picked) => controller.setField(
+            spec.field,
+            // Optional choices can be tapped again to clear them.
+            !spec.required && picked == value ? '' : picked,
+          ),
+        ),
+      );
+    }
+
+    final numeric =
+        spec.kind == FieldKind.money ||
+        spec.kind == FieldKind.decimal ||
+        spec.kind == FieldKind.integer;
+    final multiline = spec.kind == FieldKind.multiline;
+    return FieldCard(
+      label: spec.field.label,
+      required: spec.required,
+      error: error,
+      child: TextFormField(
+        key: ValueKey(
+          '${spec.field.name}-${state.content.metal?.name}-${state.version}',
+        ),
+        initialValue: value,
+        onChanged: (text) => controller.setField(spec.field, text),
+        minLines: multiline ? 3 : 1,
+        maxLines: multiline ? 6 : 1,
+        maxLength: multiline ? spec.maxLength : null,
+        textCapitalization: multiline
+            ? TextCapitalization.sentences
+            : TextCapitalization.words,
+        keyboardType: numeric
+            ? TextInputType.numberWithOptions(
+                decimal: spec.kind != FieldKind.integer,
+              )
+            : multiline
+            ? TextInputType.multiline
+            : TextInputType.text,
+        textInputAction: multiline
+            ? TextInputAction.newline
+            : TextInputAction.next,
+        inputFormatters: [
+          if (numeric)
+            FilteringTextInputFormatter.allow(
+              RegExp(spec.kind == FieldKind.integer ? r'\d' : r'[\d.]'),
+            )
+          else if (!multiline)
+            LengthLimitingTextInputFormatter(spec.maxLength),
+        ],
+        style: Theme.of(context).textTheme.bodyLarge,
+        decoration: InputDecoration(
+          isDense: true,
+          filled: false,
+          hintText: spec.hint ?? (numeric ? '0' : null),
+          prefixText: spec.kind == FieldKind.money ? '₹ ' : null,
+          semanticCounterText: '',
+          contentPadding: const EdgeInsets.symmetric(vertical: 8),
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: const UnderlineInputBorder(
+            borderSide: BorderSide(color: AppColors.royal, width: 1.5),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class DetailsStep extends StatelessWidget {
+  const DetailsStep({
+    super.key,
+    required this.state,
+    required this.controller,
+    required this.config,
+  });
+
+  final EditorState state;
+  final EditorController controller;
+  final AppConfig config;
+
+  @override
+  Widget build(BuildContext context) {
+    final content = state.content;
+    final schema = config.schemas[content.metal];
+    if (schema == null) {
+      return const Center(child: Text('Choose a metal first.'));
+    }
+    final heading = Theme.of(context).textTheme.titleMedium;
+    Widget field(FieldSpec spec) =>
+        SchemaField(spec: spec, state: state, controller: controller);
+    final moreHasError = schema.more.any(
+      (s) => state.errors.containsKey(s.field.wire),
+    );
+    // Not a lazy list: every field must exist to keep focus and errors.
+    return SingleChildScrollView(
+      padding: _stepPadding,
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final spec in schema.details) field(spec),
+          ToggleCard(
+            title: 'Hallmarked',
+            subtitle: 'The piece carries a hallmark.',
+            value: content.hasHallmark,
+            onChanged: (on) =>
+                controller.edit(content.copyWith(hasHallmark: on)),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text('Price', style: heading),
+          const SizedBox(height: AppSpacing.md),
+          for (final spec in schema.pricing) field(spec),
+          ToggleCard(
+            title: 'Open to exchange',
+            subtitle: 'Customers may offer jewellery in part payment.',
+            value: content.openForExchange,
+            onChanged: (on) => controller.edit(
+              content.copyWith(openForExchange: on),
+              fixed: [ListingField.exchangeType.wire],
+            ),
+          ),
+          if (content.openForExchange)
+            field(
+              FieldSpec(
+                ListingField.exchangeType,
+                kind: FieldKind.choice,
+                required: true,
+                options: config.exchangeOptions,
+              ),
+            ),
+          Material(
+            type: MaterialType.transparency,
+            child: ExpansionTile(
+              key: ValueKey('more-$moreHasError'),
+              initiallyExpanded: moreHasError,
+              maintainState: true,
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: EdgeInsets.zero,
+              shape: const Border(),
+              collapsedShape: const Border(),
+              title: Text('More details (optional)', style: heading),
+              children: [for (final spec in schema.more) field(spec)],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class PhotosStep extends ConsumerStatefulWidget {
+  const PhotosStep({
+    super.key,
+    required this.state,
+    required this.controller,
+    required this.config,
+  });
+
+  final EditorState state;
+  final EditorController controller;
+  final AppConfig config;
+
+  @override
+  ConsumerState<PhotosStep> createState() => _PhotosStepState();
+}
+
+class _PhotosStepState extends ConsumerState<PhotosStep> {
+  var _selected = 0;
+  var _picking = false;
+
+  List<ImageRef> get _images => widget.state.content.images;
+
+  void _setImages(List<ImageRef> images) => widget.controller.edit(
+    widget.state.content.copyWith(images: images),
+    fixed: [ErrorKeys.images],
+  );
+
+  Future<void> _add(PhotoSource source) async {
+    final rules = widget.config.uploadRules;
+    final room = rules.maxImages - _images.length;
+    if (_picking) return;
+    if (room <= 0) {
+      showMessage(context, 'You can add up to ${rules.maxImages} photos.');
+      return;
+    }
+    setState(() => _picking = true);
+    try {
+      final picked = await ref
+          .read(photoPickerProvider)
+          .pick(source, limit: room);
+      if (!mounted || picked.isEmpty) return;
+      String? rejected;
+      final accepted = <ImageRef>[];
+      for (final photo in picked.take(room)) {
+        final problem = ListingValidator.checkImage(
+          photo.path,
+          photo.sizeBytes,
+          rules,
+        );
+        problem == null ? accepted.add(photo) : rejected = problem;
+      }
+      if (accepted.isNotEmpty) {
+        final first = widget.controller.addImages(accepted);
+        setState(() => _selected = first);
+      }
+      if (rejected != null) showMessage(context, rejected);
+    } catch (error) {
+      if (mounted) showMessage(context, errorMessage(error));
+    } finally {
+      if (mounted) setState(() => _picking = false);
+    }
+  }
+
+  void _remove(int index) {
+    _setImages([..._images]..removeAt(index));
+    setState(() {
+      if (_selected >= index && _selected > 0) _selected--;
+    });
+  }
+
+  void _move(int from, int to) {
+    final images = [..._images];
+    images.insert(to, images.removeAt(from));
+    _setImages(images);
+    setState(() => _selected = to);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final images = _images;
+    final rules = widget.config.uploadRules;
+    final text = Theme.of(context).textTheme;
+    final selected = images.isEmpty ? 0 : _selected.clamp(0, images.length - 1);
+    final error = widget.state.errors[ErrorKeys.images];
+    return ListView(
+      padding: _stepPadding,
+      children: [
+        Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              // Leaves the photo strip and both buttons on screen.
+              maxHeight: (MediaQuery.sizeOf(context).height * 0.32).clamp(
+                180.0,
+                360.0,
+              ),
+            ),
+            child: AspectRatio(
+              aspectRatio: 3 / 4,
+              child: images.isEmpty
+                  ? const _EmptyViewfinder()
+                  : ListingImage(
+                      images[selected],
+                      radius: 24,
+                      semanticLabel: 'Selected photo ${selected + 1}',
+                    ),
+            ),
+          ),
+        ),
+        if (images.isNotEmpty)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              IconButton(
+                tooltip: 'Move photo earlier',
+                onPressed: selected == 0
+                    ? null
+                    : () => _move(selected, selected - 1),
+                icon: const Icon(Icons.arrow_back_rounded),
+              ),
+              TextButton.icon(
+                onPressed: selected == 0 ? null : () => _move(selected, 0),
+                icon: const Icon(Icons.star_rounded, size: 18),
+                label: Text(selected == 0 ? 'Cover photo' : 'Make cover'),
+              ),
+              IconButton(
+                tooltip: 'Move photo later',
+                onPressed: selected >= images.length - 1
+                    ? null
+                    : () => _move(selected, selected + 1),
+                icon: const Icon(Icons.arrow_forward_rounded),
+              ),
+            ],
+          ),
+        if (images.isNotEmpty)
+          SizedBox(
+            height: 88,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: images.length,
+              separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.sm),
+              itemBuilder: (_, index) => SizedBox(
+                width: 76,
+                child: Stack(
+                  children: [
+                    Positioned(
+                      left: 0,
+                      top: 8,
+                      child: Semantics(
+                        button: true,
+                        selected: index == selected,
+                        label: 'Photo ${index + 1}',
+                        child: GestureDetector(
+                          onTap: () => setState(() => _selected = index),
+                          child: Container(
+                            padding: const EdgeInsets.all(2),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                width: 2,
+                                color: index == selected
+                                    ? AppColors.royal
+                                    : Colors.transparent,
+                              ),
+                            ),
+                            child: ListingImage(
+                              images[index],
+                              width: 58,
+                              height: 72,
+                              radius: 10,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      right: -8,
+                      top: -8,
+                      child: IconButton(
+                        tooltip: 'Remove photo ${index + 1}',
+                        onPressed: () => _remove(index),
+                        icon: const CircleAvatar(
+                          radius: 11,
+                          backgroundColor: AppColors.royal,
+                          child: Icon(
+                            Icons.close_rounded,
+                            size: 14,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        const SizedBox(height: AppSpacing.lg),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _SourceButton(
+              icon: Icons.photo_library_outlined,
+              label: 'Gallery',
+              onTap: _picking ? null : () => _add(PhotoSource.gallery),
+            ),
+            const SizedBox(width: AppSpacing.xxl),
+            _SourceButton(
+              icon: Icons.photo_camera_outlined,
+              label: 'Camera',
+              primary: true,
+              onTap: _picking ? null : () => _add(PhotoSource.camera),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        Text(
+          '${images.length} of ${rules.maxImages} photos · '
+          '${rules.extensions.map((e) => e.toUpperCase()).join(', ')} · '
+          'up to ${rules.maxMegabytes} MB each',
+          textAlign: TextAlign.center,
+          style: text.bodySmall?.copyWith(color: AppColors.inkMuted),
+        ),
+        if (error != null) ...[
+          const SizedBox(height: AppSpacing.md),
+          NoticeCard(tone: Tone.danger, title: error),
+        ],
+      ],
+    );
+  }
+}
+
+class _EmptyViewfinder extends StatelessWidget {
+  const _EmptyViewfinder();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      gradient: AppColors.headerGradient,
+      borderRadius: BorderRadius.circular(24),
+    ),
+    child: CustomPaint(
+      painter: const _CornerPainter(),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: Text(
+            'Add clear photos that show the piece and its hallmark',
+            textAlign: TextAlign.center,
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(color: AppColors.onDark),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Camera-style framing corners.
+class _CornerPainter extends CustomPainter {
+  const _CornerPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = AppColors.goldLight
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+    const inset = 20.0, arm = 28.0, curve = 10.0;
+    for (final (x, y) in [(1.0, 1.0), (-1.0, 1.0), (1.0, -1.0), (-1.0, -1.0)]) {
+      final cx = x > 0 ? inset : size.width - inset;
+      final cy = y > 0 ? inset : size.height - inset;
+      canvas.drawPath(
+        Path()
+          ..moveTo(cx, cy + y * arm)
+          ..lineTo(cx, cy + y * curve)
+          ..quadraticBezierTo(cx, cy, cx + x * curve, cy)
+          ..lineTo(cx + x * arm, cy),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _SourceButton extends StatelessWidget {
+  const _SourceButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.primary = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+  final bool primary;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      IconButton(
+        tooltip: 'Add from $label',
+        onPressed: onTap,
+        style: IconButton.styleFrom(
+          minimumSize: const Size(64, 64),
+          backgroundColor: primary ? AppColors.gold : AppColors.card,
+          foregroundColor: AppColors.royal,
+          side: const BorderSide(color: AppColors.hairline),
+        ),
+        icon: Icon(icon, size: 28),
+      ),
+      const SizedBox(height: AppSpacing.xs),
+      Text(label, style: Theme.of(context).textTheme.labelMedium),
+    ],
+  );
+}
+
+class PreviewStep extends StatelessWidget {
+  const PreviewStep({
+    super.key,
+    required this.state,
+    required this.controller,
+    required this.config,
+  });
+
+  final EditorState state;
+  final EditorController controller;
+  final AppConfig config;
+
+  @override
+  Widget build(BuildContext context) {
+    final content = state.content;
+    final text = Theme.of(context).textTheme;
+    final problems = ListingValidator.validate(
+      content,
+      config,
+      forSubmit: true,
+    );
+    final name = content.value(ListingField.productName);
+    final price = Money.tryParse(
+      content.value(ListingField.expectedSellingPrice),
+    );
+    final weight = content.value(ListingField.weight);
+    return ListView(
+      padding: _stepPadding,
+      children: [
+        if (problems.isNotEmpty) ...[
+          NoticeCard(
+            tone: Tone.pending,
+            title:
+                '${problems.length} '
+                '${problems.length == 1 ? 'item needs' : 'items need'} attention '
+                'before submitting',
+          ),
+          for (final entry in problems.entries)
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(
+                Icons.error_outline_rounded,
+                color: AppColors.danger,
+              ),
+              title: Text(entry.value),
+              trailing: const Text('Fix'),
+              onTap: () => controller.goTo(EditorController.stepOf(entry.key)),
+            ),
+          const SizedBox(height: AppSpacing.md),
+        ],
+        if (state.needsReview) ...[
+          const NoticeCard(
+            tone: Tone.pending,
+            title: 'This change needs a new review',
+            message:
+                'Saving sends the listing back to MGO. It is hidden from '
+                'customers until approved.',
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
+        SoftCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AspectRatio(
+                aspectRatio: 1.15,
+                child: ListingImage(
+                  content.images.isEmpty ? null : content.images.first,
+                  radius: 0,
+                  semanticLabel: 'Cover photo',
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name.isEmpty ? 'Untitled listing' : name,
+                      style: text.titleLarge,
+                    ),
+                    Text(
+                      [
+                        content.metal?.label,
+                        if (content.categoryId != null)
+                          config.categoryName(content.categoryId),
+                      ].nonNulls.join(' · '),
+                      style: text.bodyMedium?.copyWith(
+                        color: AppColors.inkMuted,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      Formatters.money(price),
+                      style: text.headlineSmall?.copyWith(
+                        color: AppColors.goldInk,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(content.value(ListingField.productDescription)),
+                    const Divider(height: AppSpacing.xl),
+                    KeyValueRow(
+                      'Purity',
+                      content.value(ListingField.purity).isEmpty
+                          ? '—'
+                          : content.value(ListingField.purity),
+                    ),
+                    KeyValueRow('Weight', weight.isEmpty ? '—' : '$weight g'),
+                    KeyValueRow('Hallmark', content.hasHallmark ? 'Yes' : 'No'),
+                    KeyValueRow('Photos', '${content.images.length}'),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

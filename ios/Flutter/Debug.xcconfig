@@ -1,0 +1,5 @@
+#include "Generated.xcconfig"
+
+// Xcode 27's lipo rejects Flutter 3.44's two-architecture framework check, so
+// simulator builds are Apple silicon only. Remove after upgrading Flutter.
+ARCHS[sdk=iphonesimulator*] = arm64
