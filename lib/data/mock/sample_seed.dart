@@ -3,6 +3,7 @@ import '../../core/models/crm.dart';
 import '../../core/models/listing.dart';
 import '../../core/models/merchant.dart';
 import '../../core/models/money.dart';
+import '../../core/models/support.dart';
 import 'mock_store.dart';
 import 'sample_config.dart';
 import 'sample_scenario.dart';
@@ -835,4 +836,36 @@ void _seedNotifications(MockStore store, DateTime Function(int, [int]) ago) {
     );
   }
   store.notifications.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+  // Newest first.
+  store.supportRequests.addAll([
+    SupportRequest(
+      id: 's-2',
+      reference: 'SAMPLE-102',
+      subject: 'Change my GST number',
+      message: 'The GST number on my shop profile has changed.',
+      status: SupportStatus.open,
+      createdAt: ago(0, 3),
+    ),
+    SupportRequest(
+      id: 's-1',
+      reference: 'SAMPLE-101',
+      subject: 'A photo would not upload',
+      message: 'The second photo of my necklace stopped half way.',
+      status: SupportStatus.resolved,
+      createdAt: ago(6),
+      replies: [
+        SupportReply(
+          message:
+              'Thank you for telling us. Please try the photo again on '
+              'Wi-Fi.',
+          sentAt: ago(5, 4),
+        ),
+        SupportReply(
+          message: 'The photo is on your listing now, so we have closed this.',
+          sentAt: ago(4),
+        ),
+      ],
+    ),
+  ]);
 }

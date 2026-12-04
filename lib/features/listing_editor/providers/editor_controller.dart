@@ -29,7 +29,11 @@ class EditorState {
     this.errors = const {},
     this.saving,
     this.version = 0,
+    this.uploadProgress,
   });
+
+  /// From 0 to 1 while photos are uploading.
+  final double? uploadProgress;
 
   final bool loading;
   final Object? loadError;
@@ -55,9 +59,13 @@ class EditorState {
       original!.status != ListingStatus.draft &&
       original!.status != ListingStatus.rejected;
 
-  bool get needsReview =>
+  bool needsReview(AppConfig config) =>
       original != null &&
-      ListingActionPolicy.requiresReview(original!, content);
+      ListingActionPolicy.requiresReview(
+        original!,
+        content,
+        serverPricing: config.serverPricing,
+      );
 
   EditorState copyWith({
     Listing? original,
@@ -67,6 +75,7 @@ class EditorState {
     Map<String, String>? errors,
     SaveKind? saving,
     bool clearSaving = false,
+    double? uploadProgress,
   }) => EditorState(
     loading: loading,
     loadError: loadError,
@@ -77,6 +86,7 @@ class EditorState {
     errors: errors ?? this.errors,
     saving: clearSaving ? null : saving ?? this.saving,
     version: version,
+    uploadProgress: clearSaving ? null : uploadProgress ?? this.uploadProgress,
   );
 }
 
@@ -129,6 +139,18 @@ class EditorController extends Notifier<EditorState> {
 
   void setField(ListingField field, String value) =>
       edit(state.content.withValue(field, value), fixed: [field.wire]);
+
+  /// Chooses the metal and fills in the usual values for it.
+  void selectMetal(MetalType metal, AppConfig config) {
+    var content = state.content.withMetal(metal);
+    for (final spec in config.schemas[metal]?.all ?? const <FieldSpec>[]) {
+      final initial = spec.initial;
+      if (initial != null && content.value(spec.field).isEmpty) {
+        content = content.withValue(spec.field, initial);
+      }
+    }
+    edit(content, fixed: [ErrorKeys.metal, ErrorKeys.category]);
+  }
 
   /// Appends photos to the latest list; returns where the first one landed.
   int addImages(List<ImageRef> added) {
@@ -192,7 +214,13 @@ class EditorController extends Notifier<EditorState> {
             content,
             id: state.original?.id,
             expectedUpdatedAt: state.original?.updatedAt,
+            expectedVersion: state.original?.version,
             submit: submit,
+            onProgress: (progress) {
+              if (ref.mounted && state.saving != null) {
+                state = state.copyWith(uploadProgress: progress);
+              }
+            },
           );
       ref.read(dataRevisionProvider.notifier).bump();
       if (ref.mounted) {

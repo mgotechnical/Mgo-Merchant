@@ -1,5 +1,6 @@
 import '../../core/errors/app_exception.dart';
 import '../../core/models/merchant.dart';
+import '../../core/models/registration.dart';
 import '../../core/utils/clock.dart';
 import '../repositories/repositories.dart';
 
@@ -56,6 +57,9 @@ class MockAuthRepository implements AuthRepository {
   Future<void> _wait() async {
     if (latency > Duration.zero) await Future<void>.delayed(latency);
   }
+
+  @override
+  String get codeNotice => 'No SMS is sent. Use sample code $sampleCode.';
 
   @override
   Future<void> requestOtp(String phone) async {
@@ -130,18 +134,14 @@ class MockAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> registerInterest({
-    required String businessName,
-    required String ownerName,
-    required String phone,
-    required String city,
-  }) async {
+  Future<void> register(MerchantRegistration registration) async {
     await _wait();
-    if ([businessName, ownerName, city].any((v) => v.trim().isEmpty) ||
-        !isValidPhone(phone)) {
-      throw const AppException(
+    final errors = registration.validate();
+    if (errors.isNotEmpty) {
+      throw AppException(
         AppErrorKind.validation,
-        'Fill in every field with a valid mobile number.',
+        errors.values.first,
+        fieldErrors: errors,
       );
     }
   }
@@ -156,6 +156,12 @@ class MockAuthRepository implements AuthRepository {
   Future<Session> refresh(Session session) async {
     await _wait();
     return _sessionFor(session.phone);
+  }
+
+  @override
+  Future<void> deleteAccount(Session session) async {
+    await _wait();
+    await signOut();
   }
 
   @override

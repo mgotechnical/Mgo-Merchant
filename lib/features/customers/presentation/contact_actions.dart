@@ -4,13 +4,15 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
+import '../../../core/config/app_mode.dart';
 import '../../../core/utils/clock.dart';
 import '../../../data/providers/repository_providers.dart';
 import '../../../shared/widgets/cards.dart';
 import '../../../shared/widgets/sheets.dart';
 import 'crm_widgets.dart';
 
-/// Call and WhatsApp. Disabled for sample records, whose numbers are made up.
+/// Call and WhatsApp. Disabled for sample records, whose numbers are made up,
+/// and where there is no number.
 class ContactButtons extends StatelessWidget {
   const ContactButtons({
     super.key,
@@ -33,6 +35,8 @@ class ContactButtons extends StatelessWidget {
     }
   }
 
+  bool get _off => isSample || phone.isEmpty;
+
   @override
   Widget build(BuildContext context) => Column(
     children: [
@@ -40,7 +44,7 @@ class ContactButtons extends StatelessWidget {
         children: [
           Expanded(
             child: OutlinedButton.icon(
-              onPressed: isSample
+              onPressed: _off
                   ? null
                   : () => _open(context, Uri.parse('tel:+91$phone')),
               icon: const Icon(Icons.call_outlined, size: 20),
@@ -50,7 +54,7 @@ class ContactButtons extends StatelessWidget {
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: OutlinedButton.icon(
-              onPressed: isSample
+              onPressed: _off
                   ? null
                   : () => _open(context, Uri.https('wa.me', '/91$phone')),
               icon: const Icon(Icons.chat_outlined, size: 20),
@@ -59,11 +63,13 @@ class ContactButtons extends StatelessWidget {
           ),
         ],
       ),
-      if (isSample)
+      if (_off)
         Padding(
           padding: const EdgeInsets.only(top: AppSpacing.xs),
           child: Text(
-            'Calling is off because this is a made-up sample number.',
+            isSample
+                ? 'Calling is off because this is a made-up sample number.'
+                : 'This customer deleted their account.',
             textAlign: TextAlign.center,
             style: Theme.of(
               context,
@@ -152,7 +158,11 @@ class FollowUpCard extends StatelessWidget {
           ],
         ),
         Text(
-          'Reminders show here and on Home. No notification is sent yet.',
+          isSampleMode
+              ? 'Reminders show here and on Home. Sample mode sends no '
+                    'notifications.'
+              : 'Reminders show here and on Home, and you are notified when '
+                    'one is due.',
           style: Theme.of(
             context,
           ).textTheme.bodySmall?.copyWith(color: AppColors.inkMuted),

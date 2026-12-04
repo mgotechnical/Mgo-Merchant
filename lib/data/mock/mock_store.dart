@@ -1,8 +1,10 @@
+import '../../core/models/kyc.dart';
 import '../../core/models/account.dart';
 import '../../core/models/crm.dart';
 import '../../core/models/listing.dart';
 import '../../core/models/merchant.dart';
 import '../../core/models/reporting.dart';
+import '../../core/models/support.dart';
 import '../../core/utils/clock.dart';
 import 'sample_config.dart';
 import 'sample_scenario.dart';
@@ -38,8 +40,16 @@ class MockStore {
   final traffic = <String, Traffic>{};
   final enquiries = <Enquiry>[];
   final customers = <Customer>[];
+
+  /// Blocked people, and their enquiries kept out of [enquiries].
+  final blocked = <BlockedCustomer>[];
+  final hiddenEnquiries = <Enquiry>[];
   final notifications = <AppNotification>[];
+  final supportRequests = <SupportRequest>[];
   late MerchantProfile profile;
+
+  /// Set once documents are sent in this session.
+  List<KycDocument>? kycDocuments;
 
   int _sequence = 5000;
 

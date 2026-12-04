@@ -31,24 +31,53 @@ class Reveal extends StatelessWidget {
   }
 }
 
-/// A number that counts up to its value. Screen readers get the final value.
-class CountUp extends StatelessWidget {
+/// Shows a figure in place. A later change eases from the previous figure,
+/// so opening or refreshing a screen does not count up from zero again.
+class CountUp extends StatefulWidget {
   const CountUp(this.value, {super.key, this.style});
 
   final int value;
   final TextStyle? style;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: Formatters.count(value),
-    excludeSemantics: true,
-    child: TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: value.toDouble()),
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 800),
-      curve: Curves.easeOutCubic,
-      builder: (_, v, _) => Text(Formatters.count(v.round()), style: style),
-    ),
-  );
+  State<CountUp> createState() => _CountUpState();
+}
+
+class _CountUpState extends State<CountUp> {
+  late int _from;
+
+  @override
+  void initState() {
+    super.initState();
+    _from = widget.value;
+  }
+
+  @override
+  void didUpdateWidget(CountUp oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.value != oldWidget.value) _from = oldWidget.value;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    final from = reduce ? widget.value : _from;
+    final base = widget.style ?? DefaultTextStyle.of(context).style;
+    final style = base.copyWith(
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    return Semantics(
+      label: Formatters.count(widget.value),
+      excludeSemantics: true,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: from.toDouble(), end: widget.value.toDouble()),
+        duration: from == widget.value
+            ? Duration.zero
+            : const Duration(milliseconds: 400),
+        curve: Curves.easeOutCubic,
+        builder: (_, v, _) =>
+            Text(Formatters.count(v.round()), style: style, maxLines: 1),
+      ),
+    );
+  }
 }

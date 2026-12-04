@@ -105,3 +105,10 @@ abstract final class Formatters {
     return '$first$last'.toUpperCase();
   }
 }
+
+/// How much gold one listing may have on a plan.
+String goldLimitLabel(double? maxG) {
+  if (maxG == null) return 'Gold items of any weight';
+  final grams = maxG == maxG.roundToDouble() ? '${maxG.round()}' : '$maxG';
+  return 'Gold items up to $grams g each';
+}

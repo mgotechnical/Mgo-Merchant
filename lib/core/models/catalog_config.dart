@@ -38,7 +38,20 @@ class FieldSpec {
     this.options = const [],
     this.hint,
     this.maxLength = 80,
+    this.labelOverride,
+    this.max,
+    this.initial,
   });
+
+  final String? labelOverride;
+
+  /// Highest allowed number; zero is allowed when set.
+  final double? max;
+
+  /// Filled in when the metal is first chosen.
+  final String? initial;
+
+  String get label => labelOverride ?? field.label;
 
   final ListingField field;
   final FieldKind kind;
@@ -151,8 +164,15 @@ class Faq {
 }
 
 class SupportInfo {
-  const SupportInfo({required this.hours, required this.faqs});
+  const SupportInfo({
+    required this.hours,
+    required this.faqs,
+    this.phone = '',
+    this.email = '',
+  });
   final String hours;
+  final String phone;
+  final String email;
   final List<Faq> faqs;
 }
 
@@ -171,7 +191,16 @@ class AppConfig {
     required this.customerTags,
     required this.customerSources,
     required this.exchangeOptions,
+    this.serverPricing = false,
+    this.promotions = false,
   });
+
+  /// MGO is selling banners.
+  final bool promotions;
+
+  /// The server works out listing prices from live rates and decides which
+  /// changes need review. Sample mode uses typed prices instead.
+  final bool serverPricing;
 
   final List<Category> categories;
   final Map<MetalType, ListingFormSchema> schemas;

@@ -53,6 +53,7 @@ void main() {
 
     // Sign in with the keypad.
     await tester.enterText(find.byType(TextField), '9000000001');
+    await tap(find.byKey(const ValueKey('login-accept')));
     await tap(find.text('Send code'));
     for (final digit in '123456'.split('')) {
       await tester.tap(find.text(digit).last);

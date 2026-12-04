@@ -1,0 +1,97 @@
+{
+  "project_info": {
+    "project_number": "892491148110",
+    "project_id": "mygoldonline",
+    "storage_bucket": "mygoldonline.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:892491148110:android:035a080c62a8ab3719cc1f",
+        "android_client_info": {
+          "package_name": "com.mgo.merchant"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "892491148110-pm51aikpvnv8l7htdjdi6povdl29lcbj.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCKEgtL02SF0m1BJLj0yHxNNxa8fTgkB9M"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "892491148110-pm51aikpvnv8l7htdjdi6povdl29lcbj.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:892491148110:android:4ecb910f36377a8b19cc1f",
+        "android_client_info": {
+          "package_name": "com.mgo.mgo_buddy"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "892491148110-pm51aikpvnv8l7htdjdi6povdl29lcbj.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCKEgtL02SF0m1BJLj0yHxNNxa8fTgkB9M"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "892491148110-pm51aikpvnv8l7htdjdi6povdl29lcbj.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:892491148110:android:9ed011dc1710a16e19cc1f",
+        "android_client_info": {
+          "package_name": "con.mygoldonline.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "892491148110-pm51aikpvnv8l7htdjdi6povdl29lcbj.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCKEgtL02SF0m1BJLj0yHxNNxa8fTgkB9M"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "892491148110-pm51aikpvnv8l7htdjdi6povdl29lcbj.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -108,9 +108,11 @@ class _Overview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final freshness = FreshnessLabel(
-      data.asOf,
-      zoneLabel: config.reports.zoneLabel,
+    final freshness = Column(
+      children: [
+        FreshnessLabel(data.asOf, zoneLabel: config.reports.zoneLabel),
+        TrackingNote(since: data.trackingSince, range: data.range),
+      ],
     );
     if (data.totals.isEmpty) {
       return SoftCard(

@@ -11,11 +11,10 @@ import '../../../shared/widgets/cards.dart';
 import '../../../shared/widgets/chips.dart';
 import '../../../shared/widgets/headers.dart';
 import '../../../shared/widgets/states.dart';
+import 'plan_list.dart';
 
-final _plansProvider = FutureProvider.autoDispose<List<Plan>>(
-  (ref) => ref.watch(subscriptionRepositoryProvider).plans(),
-);
-
+/// The current plan, how much of it is used, and the plans on sale through the
+/// phone's app store.
 class SubscriptionScreen extends ConsumerWidget {
   const SubscriptionScreen({super.key});
 
@@ -31,31 +30,7 @@ class SubscriptionScreen extends ConsumerWidget {
           onRetry: () => ref.invalidate(subscriptionProvider),
           builder: (data) => _Current(data),
         ),
-        const SectionHeader('Plans'),
-        AsyncView(
-          value: ref.watch(_plansProvider),
-          compact: true,
-          onRetry: () => ref.invalidate(_plansProvider),
-          builder: (plans) => Column(
-            children: [
-              for (final plan in plans)
-                _PlanCard(
-                  plan: plan,
-                  current:
-                      ref.watch(subscriptionProvider).value?.plan.code ==
-                      plan.code,
-                ),
-            ],
-          ),
-        ),
-        Text(
-          'Sample plans and prices. MGO sets the real ones. Renewal and '
-          'upgrades become available after the backend is connected.',
-          textAlign: TextAlign.center,
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: AppColors.inkMuted),
-        ),
+        const PlanList(),
       ],
     ),
   );
@@ -82,7 +57,11 @@ class _Current extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   StatusBadge(
-                    subscription.active ? 'Active' : 'Expired',
+                    subscription.active
+                        ? 'Active'
+                        : subscription.plan.code == Subscription.noPlan
+                        ? 'Inactive'
+                        : 'Expired',
                     subscription.active ? Tone.success : Tone.danger,
                   ),
                   const SizedBox(height: AppSpacing.md),
@@ -90,105 +69,67 @@ class _Current extends StatelessWidget {
                     '${subscription.plan.name} plan',
                     style: text.displaySmall?.copyWith(color: AppColors.onDark),
                   ),
-                  Text(
-                    '${Formatters.day(subscription.startsOn)} – '
-                    '${Formatters.day(subscription.endsOn)}',
-                    style: onDark,
-                  ),
+                  if (subscription.plan.features.firstOrNull case final limit?)
+                    Text(limit, style: onDark),
+                  if ((subscription.startsOn, subscription.endsOn) case (
+                    final from?,
+                    final to,
+                  ))
+                    Text(
+                      to == null
+                          ? 'Since ${Formatters.day(from)}'
+                          : '${Formatters.day(from)} – ${Formatters.day(to)}',
+                      style: onDark,
+                    ),
                 ],
               ),
             ),
           ),
         ),
-        const SectionHeader('Usage'),
-        SoftCard(
-          child: Column(
-            children: [
-              for (final quota in subscription.quotas)
-                MergeSemantics(
-                  child: Column(
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(child: Text(quota.label)),
-                          Text(
-                            '${quota.used} of ${quota.limit}',
-                            style: text.titleSmall,
+        // The server counts usage only against a plan.
+        if (subscription.quotas.isNotEmpty) ...[
+          const SectionHeader('Usage'),
+          SoftCard(
+            child: Column(
+              children: [
+                for (final quota in subscription.quotas)
+                  MergeSemantics(
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(child: Text(quota.label)),
+                            Text(
+                              quota.limit == null
+                                  ? '${quota.used} · no limit'
+                                  : '${quota.used} of ${quota.limit}',
+                              style: text.titleSmall,
+                            ),
+                          ],
+                        ),
+                        // Nothing to fill when there is no limit.
+                        if (quota.limit != null) ...[
+                          const SizedBox(height: AppSpacing.sm),
+                          LinearProgressIndicator(
+                            value: quota.fraction,
+                            minHeight: 10,
+                            borderRadius: BorderRadius.circular(8),
+                            color: quota.isFull ? AppColors.danger : null,
                           ),
                         ],
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      LinearProgressIndicator(
-                        value: quota.fraction,
-                        minHeight: 10,
-                        borderRadius: BorderRadius.circular(8),
-                        color: quota.isFull ? AppColors.danger : null,
-                      ),
-                      if (quota.isFull)
-                        const Padding(
-                          padding: EdgeInsets.only(top: AppSpacing.sm),
-                          child: Text('Limit reached.'),
-                        ),
-                    ],
+                        if (quota.isFull)
+                          const Padding(
+                            padding: EdgeInsets.only(top: AppSpacing.sm),
+                            child: Text('Limit reached.'),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _PlanCard extends StatelessWidget {
-  const _PlanCard({required this.plan, required this.current});
-
-  final Plan plan;
-  final bool current;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.md),
-      child: SoftCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(child: Text(plan.name, style: text.titleMedium)),
-                if (current) const StatusBadge('Your plan', Tone.success),
               ],
             ),
-            Text(
-              '${Formatters.money(plan.monthlyPrice)} per month',
-              style: text.titleSmall?.copyWith(color: AppColors.goldInk),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            for (final feature in plan.features)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.check_rounded,
-                      size: 16,
-                      color: AppColors.chartViews,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(child: Text(feature)),
-                  ],
-                ),
-              ),
-            const SizedBox(height: AppSpacing.md),
-            OutlinedButton(
-              onPressed: null,
-              child: Text(current ? 'Renew' : 'Upgrade'),
-            ),
-          ],
-        ),
-      ),
+          ),
+        ],
+      ],
     );
   }
 }

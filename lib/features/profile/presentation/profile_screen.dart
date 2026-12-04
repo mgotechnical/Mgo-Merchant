@@ -40,6 +40,19 @@ class ProfileScreen extends ConsumerWidget {
       'Edit business profile',
       Routes.editProfile,
     ),
+    (Icons.qr_code_2_rounded, Color(0xFF8A5A12), 'Store QR', Routes.storeQr),
+    (
+      Icons.campaign_outlined,
+      Color(0xFF7A2E3A),
+      'Promotions',
+      Routes.promotions,
+    ),
+    (
+      Icons.verified_user_outlined,
+      Color(0xFF1F6F5C),
+      'Identity verification',
+      Routes.kyc,
+    ),
     (
       Icons.workspace_premium_outlined,
       Color(0xFF9A7B1A),
@@ -59,18 +72,40 @@ class ProfileScreen extends ConsumerWidget {
       'Help and support',
       Routes.support,
     ),
+    (
+      Icons.privacy_tip_outlined,
+      Color(0xFF2F6B73),
+      'Privacy policy',
+      Routes.privacy,
+    ),
+    (
+      Icons.description_outlined,
+      Color(0xFF6B5B2F),
+      'Terms and conditions',
+      Routes.terms,
+    ),
   ];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(profileProvider);
     final data = profile.hasError ? null : profile.value;
+    final selling = ref.watch(appConfigProvider).value?.promotions ?? false;
+    final menu = [
+      for (final item in _menu)
+        if (selling || item.$4 != Routes.promotions) item,
+    ];
     return Scaffold(
       body: HeroLayout(
         title: 'Profile',
         header: [if (data != null) _Identity(data)],
         body: ListView(
-          padding: const EdgeInsets.all(AppSpacing.page),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.page,
+            AppSpacing.page,
+            AppSpacing.page,
+            AppSpacing.xxl,
+          ),
           children: [
             AsyncView(
               value: profile,
@@ -87,24 +122,24 @@ class ProfileScreen extends ConsumerWidget {
             const SizedBox(height: AppSpacing.lg),
             // Always reachable, even when the profile fails to load.
             SoftCard(
-              padding: const EdgeInsets.symmetric(vertical: 4),
+              padding: EdgeInsets.zero,
               child: Column(
                 children: [
-                  for (final (icon, color, label, route) in _menu)
-                    ListTile(
-                      leading: IconBadge(icon, color: color, size: 38),
-                      title: Text(label),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () => context.push(route),
+                  for (var i = 0; i < menu.length; i++) ...[
+                    if (i > 0) const _Hairline(),
+                    _MenuRow(
+                      icon: menu[i].$1,
+                      color: menu[i].$2,
+                      label: menu[i].$3,
+                      onTap: () => context.push(menu[i].$4),
                     ),
-                  ListTile(
-                    leading: const IconBadge(
-                      Icons.logout_rounded,
-                      color: AppColors.danger,
-                      size: 38,
-                    ),
-                    title: const Text('Sign out'),
-                    textColor: AppColors.danger,
+                  ],
+                  const _Hairline(),
+                  _MenuRow(
+                    icon: Icons.logout_rounded,
+                    color: AppColors.danger,
+                    label: 'Sign out',
+                    danger: true,
                     onTap: () => confirmSignOut(context, ref),
                   ),
                 ],
@@ -129,7 +164,7 @@ class _Identity extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           profile.logo == null
               ? InitialsAvatar(profile.businessName, radius: 36)
@@ -196,33 +231,43 @@ class _Stats extends ConsumerWidget {
     ];
     final text = Theme.of(context).textTheme;
     return SoftCard(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
       child: Row(
         children: [
-          for (final (label, value) in stats)
+          for (var i = 0; i < stats.length; i++) ...[
+            if (i > 0)
+              const SizedBox(
+                height: 36,
+                child: VerticalDivider(
+                  width: 1,
+                  thickness: 1,
+                  color: AppColors.cardEdge,
+                ),
+              ),
             Expanded(
               child: MergeSemantics(
                 child: Column(
                   children: [
                     Text(
-                      value == null ? '—' : Formatters.count(value),
+                      stats[i].$2 == null
+                          ? '—'
+                          : Formatters.count(stats[i].$2!),
                       style: text.headlineSmall?.copyWith(
                         color: AppColors.goldInk,
                       ),
                     ),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        label,
-                        style: text.labelMedium?.copyWith(
-                          color: AppColors.inkMuted,
-                        ),
+                    const SizedBox(height: 2),
+                    Text(
+                      stats[i].$1,
+                      style: text.labelMedium?.copyWith(
+                        color: AppColors.inkMuted,
                       ),
                     ),
                   ],
                 ),
               ),
             ),
+          ],
         ],
       ),
     );
@@ -242,25 +287,177 @@ class _Business extends ConsumerWidget {
         if (config?.category(id) case final category?)
           '${category.metal.label} ${category.name}',
     ];
+    final address = [
+      profile.addressLine,
+      profile.city,
+      profile.state,
+      profile.pincode,
+    ].where((part) => part.isNotEmpty).join(', ');
     return SoftCard(
       child: Column(
         children: [
-          KeyValueRow('Email', profile.email),
-          KeyValueRow(
-            'Address',
-            [
-              profile.addressLine,
-              profile.city,
-              profile.state,
-              profile.pincode,
-            ].where((p) => p.isNotEmpty).join(', '),
-          ),
-          KeyValueRow(
+          _Pair('Email', _readable(profile.email, breakAfter: '@.')),
+          const _RowDivider(),
+          _Pair('Address', _readable(address)),
+          const _RowDivider(),
+          _Pair(
             'Categories',
-            categories.isEmpty ? '—' : categories.join(', '),
+            null,
+            child: categories.isEmpty
+                ? const _ValueText('—')
+                : Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
+                    children: [
+                      for (final name in categories) _CategoryChip(name),
+                    ],
+                  ),
           ),
-          KeyValueRow('Merchant code', profile.merchantCode),
+          const _RowDivider(),
+          _Pair('Merchant code', _readable(profile.merchantCode)),
+          if (profile.gstNumber.isNotEmpty) ...[
+            const _RowDivider(),
+            _Pair('GST number', _readable(profile.gstNumber)),
+          ],
         ],
+      ),
+    );
+  }
+
+  static String _readable(String value, {String breakAfter = ''}) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return '—';
+    if (breakAfter.isEmpty) return trimmed;
+    return trimmed.replaceAllMapped(
+      RegExp('[${RegExp.escape(breakAfter)}]'),
+      (match) => '${match[0]}\u200b',
+    );
+  }
+}
+
+/// Label and value share one vertical edge on every row.
+class _Pair extends StatelessWidget {
+  const _Pair(this.label, this.value, {this.child});
+
+  final String label;
+  final String? value;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        SizedBox(
+          width: 108,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              label,
+              style: text.labelMedium?.copyWith(color: AppColors.inkMuted),
+            ),
+          ),
+        ),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(child: child ?? _ValueText(value ?? '—')),
+      ],
+    );
+  }
+}
+
+class _ValueText extends StatelessWidget {
+  const _ValueText(this.value);
+
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    value,
+    style: Theme.of(context).textTheme.titleSmall?.copyWith(height: 1.35),
+  );
+}
+
+class _CategoryChip extends StatelessWidget {
+  const _CategoryChip(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    decoration: BoxDecoration(
+      color: AppColors.fieldFill,
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+      border: Border.all(color: AppColors.cardEdge),
+    ),
+    child: Text(label, style: Theme.of(context).textTheme.labelSmall),
+  );
+}
+
+class _RowDivider extends StatelessWidget {
+  const _RowDivider();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.symmetric(vertical: 12),
+    child: Divider(height: 1, thickness: 1, color: AppColors.cardEdge),
+  );
+}
+
+class _Hairline extends StatelessWidget {
+  const _Hairline();
+
+  @override
+  Widget build(BuildContext context) =>
+      const Divider(height: 1, thickness: 1, color: AppColors.hairline);
+}
+
+class _MenuRow extends StatelessWidget {
+  const _MenuRow({
+    required this.icon,
+    required this.color,
+    required this.label,
+    required this.onTap,
+    this.danger = false,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String label;
+  final VoidCallback onTap;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: 12,
+        ),
+        child: Row(
+          children: [
+            IconBadge(icon, color: color, size: 36),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Text(
+                label,
+                style: text.titleSmall?.copyWith(
+                  color: danger ? AppColors.danger : null,
+                ),
+              ),
+            ),
+            if (!danger)
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: AppColors.inkMuted,
+              ),
+          ],
+        ),
       ),
     );
   }

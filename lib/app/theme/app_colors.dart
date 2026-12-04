@@ -26,6 +26,10 @@ abstract final class AppColors {
   static const inkMuted = Color(0xFF55635E);
   static const inkHint = Color(0xFF5F6C67);
   static const hairline = Color(0xFFE4E1D8);
+
+  /// Edge of an input, and of one that cannot be changed.
+  static const fieldBorder = Color(0xFFD8D3C4);
+  static const fieldDisabled = Color(0xFFF3F1EA);
   static const danger = Color(0xFFA32020);
 
   // Chart series (on white)
@@ -39,7 +43,18 @@ abstract final class AppColors {
   static const tileContacts = Color(0xFF24558F);
 
   /// Warm edge around cards.
-  static const cardEdge = Color(0xFFEEE7D2);
+  static const cardEdge = Color(0xFFE9E4D5);
+
+  /// A close shadow for the edge and a wide faint one for lift.
+  static const cardShadow = [
+    BoxShadow(color: Color(0x0D2A2410), blurRadius: 3, offset: Offset(0, 1)),
+    BoxShadow(
+      color: Color(0x14403414),
+      blurRadius: 20,
+      offset: Offset(0, 8),
+      spreadRadius: -8,
+    ),
+  ];
 
   static const goldGradient = LinearGradient(
     begin: Alignment.topLeft,

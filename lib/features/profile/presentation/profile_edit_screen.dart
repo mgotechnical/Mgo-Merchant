@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/app_spacing.dart';
 import '../../../core/errors/app_exception.dart';
+import '../../../core/location/location_service.dart';
 import '../../../core/media/photo_picker_service.dart';
 import '../../../core/models/catalog_config.dart';
 import '../../../core/models/listing.dart';
@@ -13,6 +14,7 @@ import '../../../core/models/tone.dart';
 import '../../../core/rules/listing_rules.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../data/providers/repository_providers.dart';
+import '../../../shared/widgets/address_field.dart';
 import '../../../shared/widgets/buttons.dart';
 import '../../../shared/widgets/cards.dart';
 import '../../../shared/widgets/headers.dart';
@@ -64,7 +66,10 @@ class _FormState extends ConsumerState<_Form> {
   late final _state = TextEditingController(text: _initial.state);
   late final _pincode = TextEditingController(text: _initial.pincode);
   late final _categories = {..._initial.categoryIds};
-  late FileImageRef? _logo = _initial.logo;
+  late ImageRef? _logo = _initial.logo;
+  late double? _latitude = _initial.latitude;
+  late double? _longitude = _initial.longitude;
+  var _locating = false;
   var _saving = false;
   var _dirty = false;
   String? _failure;
@@ -109,6 +114,26 @@ class _FormState extends ConsumerState<_Form> {
     }
   }
 
+  Future<void> _useCurrentLocation() async {
+    if (_locating) return;
+    setState(() => _locating = true);
+    try {
+      final (latitude, longitude) = await ref
+          .read(locationServiceProvider)
+          .current();
+      if (!mounted) return;
+      setState(() {
+        _latitude = latitude;
+        _longitude = longitude;
+        _dirty = true;
+      });
+    } catch (error) {
+      if (mounted) showMessage(context, errorMessage(error));
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
+
   Future<void> _save() async {
     if (_saving || !_formKey.currentState!.validate()) return;
     setState(() {
@@ -129,6 +154,8 @@ class _FormState extends ConsumerState<_Form> {
               pincode: _pincode.text.trim(),
               categoryIds: _categories.toList(),
               logo: _logo,
+              latitude: _latitude,
+              longitude: _longitude,
             ),
           );
       ref.read(dataRevisionProvider.notifier).bump();
@@ -147,6 +174,7 @@ class _FormState extends ConsumerState<_Form> {
   Widget _field(
     TextEditingController controller,
     String label, {
+    required IconData icon,
     bool required = false,
     TextInputType? keyboard,
     int? maxLength,
@@ -162,7 +190,10 @@ class _FormState extends ConsumerState<_Form> {
           ? TextCapitalization.words
           : TextCapitalization.none,
       inputFormatters: [LengthLimitingTextInputFormatter(maxLength ?? 120)],
-      decoration: InputDecoration(labelText: required ? '$label *' : label),
+      decoration: InputDecoration(
+        labelText: required ? '$label *' : label,
+        prefixIcon: Icon(icon),
+      ),
       validator: (text) {
         final value = text?.trim() ?? '';
         if (required && value.isEmpty) return '$label is required.';
@@ -220,59 +251,132 @@ class _FormState extends ConsumerState<_Form> {
                   ],
                 ),
               ),
-              _field(_business, 'Business name', required: true),
-              _field(_owner, 'Owner name', required: true),
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                child: TextFormField(
-                  initialValue: Formatters.phone(_initial.phone),
-                  enabled: false,
-                  decoration: const InputDecoration(
-                    labelText: 'Login number',
-                    helperText: 'Contact support to change it.',
+              const SizedBox(height: AppSpacing.sm),
+              FormSection(
+                title: 'Business',
+                icon: Icons.storefront_outlined,
+                children: [
+                  _field(
+                    _business,
+                    'Business name',
+                    icon: Icons.storefront_outlined,
+                    required: true,
                   ),
-                ),
-              ),
-              _field(
-                _email,
-                'Email',
-                keyboard: TextInputType.emailAddress,
-                check: (v) => RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v)
-                    ? null
-                    : 'Enter a valid email address.',
-              ),
-              _field(_address, 'Address'),
-              _field(_city, 'City'),
-              _field(_state, 'State'),
-              _field(
-                _pincode,
-                'PIN code',
-                keyboard: TextInputType.number,
-                maxLength: 6,
-                check: (v) => RegExp(r'^\d{6}$').hasMatch(v)
-                    ? null
-                    : 'Enter a 6-digit PIN code.',
-              ),
-              FieldCard(
-                label: 'Categories you sell',
-                child: Wrap(
-                  spacing: AppSpacing.sm,
-                  children: [
-                    for (final category in widget.config.categories)
-                      FilterChip(
-                        label: Text(
-                          '${category.metal.label} · ${category.name}',
-                        ),
-                        selected: _categories.contains(category.id),
-                        onSelected: (on) => setState(() {
-                          on
-                              ? _categories.add(category.id)
-                              : _categories.remove(category.id);
-                          _dirty = true;
-                        }),
+                  _field(
+                    _owner,
+                    'Owner name',
+                    icon: Icons.person_outline_rounded,
+                    required: true,
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                    child: TextFormField(
+                      initialValue: Formatters.phone(_initial.phone),
+                      enabled: false,
+                      decoration: const InputDecoration(
+                        labelText: 'Login number',
+                        helperText: 'Contact support to change it.',
+                        prefixIcon: Icon(Icons.phone_iphone_rounded),
                       ),
-                  ],
-                ),
+                    ),
+                  ),
+                  _field(
+                    _email,
+                    'Email',
+                    icon: Icons.mail_outline_rounded,
+                    keyboard: TextInputType.emailAddress,
+                    check: (v) =>
+                        RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v)
+                        ? null
+                        : 'Enter a valid email address.',
+                  ),
+                ],
+              ),
+              FormSection(
+                title: 'Shop address',
+                icon: Icons.location_on_outlined,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                    child: AddressField(
+                      controller: _address,
+                      enabled: !_saving,
+                      onPicked: (address) => setState(() {
+                        _city.text = address.city;
+                        _state.text = address.state;
+                        _pincode.text = address.pincode;
+                        _dirty = true;
+                      }),
+                      decoration: const InputDecoration(
+                        labelText: 'Address',
+                        prefixIcon: Icon(Icons.location_on_outlined),
+                      ),
+                    ),
+                  ),
+                  _field(_city, 'City', icon: Icons.location_city_outlined),
+                  _field(_state, 'State', icon: Icons.map_outlined),
+                  _field(
+                    _pincode,
+                    'PIN code',
+                    icon: Icons.pin_drop_outlined,
+                    keyboard: TextInputType.number,
+                    maxLength: 6,
+                    check: (v) => RegExp(r'^\d{6}$').hasMatch(v)
+                        ? null
+                        : 'Enter a 6-digit PIN code.',
+                  ),
+                  FieldCard(
+                    label: 'Shop location',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _latitude == null || _longitude == null
+                              ? 'Not set. Stand in your shop and use the '
+                                    'button below.'
+                              : 'Set at ${_latitude!.toStringAsFixed(5)}, '
+                                    '${_longitude!.toStringAsFixed(5)}',
+                        ),
+                        TextButton.icon(
+                          onPressed: _saving || _locating
+                              ? null
+                              : _useCurrentLocation,
+                          icon: const Icon(Icons.my_location_rounded, size: 18),
+                          label: Text(
+                            _locating ? 'Finding you…' : 'Use current location',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              FormSection(
+                title: 'Categories you sell',
+                icon: Icons.category_outlined,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                    child: Wrap(
+                      spacing: AppSpacing.sm,
+                      children: [
+                        for (final category in widget.config.categories)
+                          FilterChip(
+                            label: Text(
+                              '${category.metal.label} · ${category.name}',
+                            ),
+                            selected: _categories.contains(category.id),
+                            onSelected: (on) => setState(() {
+                              on
+                                  ? _categories.add(category.id)
+                                  : _categories.remove(category.id);
+                              _dirty = true;
+                            }),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
               if (_failure != null)
                 NoticeCard(tone: Tone.danger, title: _failure!),

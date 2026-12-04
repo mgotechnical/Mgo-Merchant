@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
@@ -96,6 +97,15 @@ Future<AppHarness> pumpApp(
   );
   await settle(tester);
   return AppHarness(tester, container);
+}
+
+/// Ticks the sign-in terms box. Sign-in and registration stay closed until then.
+Future<void> acceptLoginTerms(WidgetTester tester) async {
+  final finder = find.byKey(const ValueKey('login-accept'));
+  await tester.ensureVisible(finder);
+  await tester.pump();
+  await tester.tap(finder);
+  await settle(tester);
 }
 
 /// Taps the first match after scrolling it into view.

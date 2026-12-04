@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'app_colors.dart';
 import 'app_spacing.dart';
+import 'field_border.dart';
 
 abstract final class AppTheme {
   static const bodyFont = 'Inter';
@@ -51,11 +52,17 @@ abstract final class AppTheme {
       labelSmall: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
     );
 
-    OutlineInputBorder border(Color color, [double width = 1]) =>
-        OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.field),
-          borderSide: BorderSide(color: color, width: width),
-        );
+    FieldBorder border(Color color, [double width = 1]) => FieldBorder(
+      borderRadius: BorderRadius.circular(AppRadius.field),
+      borderSide: BorderSide(color: color, width: width),
+    );
+
+    /// The label's colour follows the state of its field.
+    Color labelColor(Set<WidgetState> states) {
+      if (states.contains(WidgetState.error)) return AppColors.danger;
+      if (states.contains(WidgetState.focused)) return AppColors.royal;
+      return AppColors.inkMuted;
+    }
 
     const pill = StadiumBorder();
 
@@ -85,21 +92,48 @@ abstract final class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.fieldFill,
+        fillColor: WidgetStateColor.resolveWith(
+          (s) => s.contains(WidgetState.disabled)
+              ? AppColors.fieldDisabled
+              : AppColors.card,
+        ),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.lg,
-          vertical: AppSpacing.lg,
+          vertical: AppSpacing.md,
         ),
-        hintStyle: const TextStyle(color: AppColors.inkHint, fontSize: 15),
-        labelStyle: const TextStyle(color: AppColors.inkMuted),
-        prefixIconColor: AppColors.inkMuted,
+        hintStyle: const TextStyle(
+          color: AppColors.inkHint,
+          fontSize: 15,
+          fontWeight: FontWeight.w400,
+        ),
+        labelStyle: const TextStyle(color: AppColors.inkHint, fontSize: 15),
+        // Shown at three quarters of this size once it floats.
+        floatingLabelStyle: WidgetStateTextStyle.resolveWith(
+          (s) => TextStyle(
+            color: labelColor(s),
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        prefixStyle: const TextStyle(
+          color: AppColors.ink,
+          fontSize: 16,
+          fontWeight: FontWeight.w500,
+        ),
+        prefixIconColor: WidgetStateColor.resolveWith(
+          (s) => s.contains(WidgetState.focused)
+              ? AppColors.royal
+              : AppColors.inkHint,
+        ),
         suffixIconColor: AppColors.inkMuted,
+        helperMaxLines: 2,
         errorMaxLines: 3,
-        border: border(AppColors.hairline),
-        enabledBorder: border(AppColors.hairline),
-        focusedBorder: border(AppColors.royal, 1.5),
+        border: border(AppColors.fieldBorder),
+        enabledBorder: border(AppColors.fieldBorder),
+        disabledBorder: border(AppColors.cardEdge),
+        focusedBorder: border(AppColors.royal, 1.6),
         errorBorder: border(AppColors.danger),
-        focusedErrorBorder: border(AppColors.danger, 1.5),
+        focusedErrorBorder: border(AppColors.danger, 1.6),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(

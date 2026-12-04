@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/account/presentation/delete_account_screen.dart';
 import '../../features/auth/presentation/account_status_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/otp_screen.dart';
@@ -10,21 +11,29 @@ import '../../features/auth/presentation/splash_screen.dart';
 import '../../features/auth/providers/session_controller.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/analytics/presentation/listing_analytics_screen.dart';
+import '../../features/customers/presentation/blocked_customers_screen.dart';
 import '../../features/customers/presentation/customer_detail_screen.dart';
 import '../../features/customers/presentation/customer_form_screen.dart';
 import '../../features/customers/presentation/customers_screen.dart';
 import '../../features/customers/presentation/enquiry_detail_screen.dart';
+import '../../features/kyc/presentation/kyc_screen.dart';
 import '../../features/listing_editor/presentation/editor_screen.dart';
 import '../../features/listings/presentation/listing_detail_screen.dart';
+import '../../features/legal/presentation/legal_screen.dart';
 import '../../features/listings/presentation/listings_screen.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/profile/presentation/profile_edit_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
+import '../../features/promotions/presentation/promotion_detail_screen.dart';
+import '../../features/promotions/presentation/promotion_form_screen.dart';
+import '../../features/promotions/presentation/promotions_screen.dart';
 import '../../features/reports/presentation/category_report_screen.dart';
 import '../../features/reports/presentation/ranking_screen.dart';
 import '../../features/reports/presentation/reports_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
+import '../../features/settings/presentation/support_requests.dart';
 import '../../features/settings/presentation/support_screen.dart';
+import '../../features/store/presentation/store_qr_screen.dart';
 import '../../features/subscription/presentation/subscription_screen.dart';
 import '../shell/shell_scaffold.dart';
 import 'redirect.dart';
@@ -112,8 +121,32 @@ final routerProvider = Provider<GoRouter>((ref) {
       route(Routes.notifications, (_) => const NotificationsScreen()),
       route(Routes.editProfile, (_) => const ProfileEditScreen()),
       route(Routes.subscription, (_) => const SubscriptionScreen()),
+      route(Routes.kyc, (_) => const KycScreen()),
+      route(Routes.storeQr, (_) => const StoreQrScreen()),
+      route(Routes.promotions, (_) => const PromotionsScreen()),
+      // Before the id route, which would otherwise take "new" for an id.
+      route(Routes.newPromotion, (_) => const PromotionFormScreen()),
+      route(
+        '/profile/promotions/:id',
+        (s) => PromotionDetailScreen(id: s.pathParameters['id']!),
+      ),
+      route(
+        '/profile/promotions/:id/edit',
+        (s) => PromotionFormScreen(id: s.pathParameters['id']),
+      ),
       route(Routes.settings, (_) => const SettingsScreen()),
-      route(Routes.support, (_) => const SupportScreen()),
+      route(Routes.blockedCustomers, (_) => const BlockedCustomersScreen()),
+      route(
+        Routes.support,
+        (state) => SupportScreen(subject: state.uri.queryParameters['subject']),
+      ),
+      route(
+        '/support/requests/:id',
+        (state) => SupportRequestScreen(id: state.pathParameters['id']!),
+      ),
+      route(Routes.privacy, (_) => const LegalScreen(LegalDocument.privacy)),
+      route(Routes.terms, (_) => const LegalScreen(LegalDocument.terms)),
+      route(Routes.deleteAccount, (_) => const DeleteAccountScreen()),
     ],
   );
   ref.onDispose(() {

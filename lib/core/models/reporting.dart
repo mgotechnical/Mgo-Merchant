@@ -195,7 +195,11 @@ class Overview {
     required this.previous,
     required this.trend,
     required this.asOf,
+    this.trackingSince,
   });
+
+  /// First day anything was counted; null for sample data.
+  final DateTime? trackingSince;
 
   final DateRange range;
   final MetricTotals totals;
@@ -237,7 +241,10 @@ class ListingAnalytics {
     required this.touchBreakdown,
     required this.contactBreakdown,
     required this.asOf,
+    this.trackingSince,
   });
+
+  final DateTime? trackingSince;
 
   final Listing listing;
   final DateRange range;

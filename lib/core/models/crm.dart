@@ -191,3 +191,18 @@ class FollowUp {
   final String detail;
   final DateTime due;
 }
+
+/// Someone whose enquiries the merchant no longer wants to receive.
+class BlockedCustomer {
+  const BlockedCustomer({
+    required this.id,
+    required this.name,
+    required this.phone,
+    required this.blockedAt,
+  });
+
+  final String id;
+  final String name;
+  final String phone;
+  final DateTime blockedAt;
+}

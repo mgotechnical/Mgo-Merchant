@@ -44,6 +44,7 @@ IconData _icon(NotificationType type) => switch (type) {
   NotificationType.performance => Icons.insights_rounded,
   NotificationType.subscription => Icons.workspace_premium_outlined,
   NotificationType.security => Icons.shield_outlined,
+  NotificationType.general => Icons.notifications_none_rounded,
 };
 
 class NotificationsScreen extends ConsumerWidget {

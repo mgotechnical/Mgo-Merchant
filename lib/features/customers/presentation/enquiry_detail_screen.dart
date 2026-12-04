@@ -65,6 +65,33 @@ class _EnquiryDetailScreenState extends ConsumerState<EnquiryDetailScreen> {
     );
   }
 
+  Future<void> _block(Enquiry enquiry) async {
+    if (_busy) return;
+    final confirmed = await confirmAction(
+      context,
+      title: 'Block ${enquiry.customerName}?',
+      message:
+          'You will no longer see their enquiries or be notified about them. '
+          'MGO is told so it can review. You can unblock them in Settings.',
+      confirmLabel: 'Block',
+    );
+    if (!confirmed || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(enquiryRepositoryProvider).blockSender(enquiry.id);
+      if (!mounted) return;
+      showMessage(context, '${enquiry.customerName} is blocked.');
+      // Leave first: this enquiry is no longer there to reload.
+      final revision = ref.read(dataRevisionProvider.notifier);
+      context.canPop() ? context.pop() : context.go(Routes.customers);
+      revision.bump();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      showMessage(context, errorMessage(error));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final value = ref.watch(enquiryProvider(widget.id));
@@ -232,6 +259,21 @@ class _EnquiryDetailScreenState extends ConsumerState<EnquiryDetailScreen> {
             ],
           ),
         ),
+        const SizedBox(height: AppSpacing.md),
+        TextButton.icon(
+          onPressed: () =>
+              context.push(Routes.supportAbout('Report enquiry ${enquiry.id}')),
+          icon: const Icon(Icons.flag_outlined),
+          label: const Text('Report this enquiry'),
+        ),
+        // A deleted account has no number left to block.
+        if (enquiry.phone.isNotEmpty)
+          TextButton.icon(
+            onPressed: _busy ? null : () => _block(enquiry),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            icon: const Icon(Icons.block_rounded),
+            label: const Text('Block this customer'),
+          ),
       ],
     );
   }

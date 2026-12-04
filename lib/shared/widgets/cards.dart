@@ -24,14 +24,7 @@ class SoftCard extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x1A5C4A14),
-            blurRadius: 24,
-            offset: Offset(0, 10),
-            spreadRadius: -6,
-          ),
-        ],
+        boxShadow: AppColors.cardShadow,
       ),
       child: Material(
         color: color,
@@ -126,8 +119,82 @@ class SectionHeader extends StatelessWidget {
   );
 }
 
-/// Grey filled card with a small label, used for read and write fields.
-class FieldCard extends StatelessWidget {
+/// A titled group of related fields on one card.
+class FormSection extends StatelessWidget {
+  const FormSection({
+    super.key,
+    required this.title,
+    required this.icon,
+    required this.children,
+    this.subtitle,
+  });
+
+  final String title;
+  final String? subtitle;
+  final IconData icon;
+
+  /// Each keeps its own space below, as the fields do.
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+      child: SoftCard(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.xs,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: AppColors.goldTint,
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                  ),
+                  child: Icon(icon, size: 20, color: AppColors.goldInk),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: Text(title, style: text.titleMedium),
+                      ),
+                      if (subtitle != null)
+                        Text(
+                          subtitle!,
+                          style: text.bodySmall?.copyWith(
+                            color: AppColors.inkMuted,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A bordered box with its label inside, matching the text fields. The edge
+/// darkens while something in it has focus.
+class FieldCard extends StatefulWidget {
   const FieldCard({
     super.key,
     required this.label,
@@ -144,56 +211,91 @@ class FieldCard extends StatelessWidget {
   final Widget? footer;
 
   @override
+  State<FieldCard> createState() => _FieldCardState();
+}
+
+class _FieldCardState extends State<FieldCard> {
+  var _focused = false;
+
+  @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: AppSpacing.md),
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.md,
-        AppSpacing.lg,
-        AppSpacing.md,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.fieldFill,
-        borderRadius: BorderRadius.circular(AppRadius.field),
-        border: Border.all(
-          color: error == null ? AppColors.fieldFill : AppColors.danger,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text.rich(
-            TextSpan(
-              text: label,
-              children: [
-                if (required)
-                  const TextSpan(
-                    text: ' *',
-                    semanticsLabel: ', required',
-                    style: TextStyle(color: AppColors.danger),
+    final error = widget.error;
+    final radius = BorderRadius.circular(AppRadius.field);
+    final edge = error != null
+        ? AppColors.danger
+        : _focused
+        ? AppColors.royal
+        : AppColors.fieldBorder;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onFocusChange: (focused) => setState(() => _focused = focused),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                10,
+                AppSpacing.lg,
+                10,
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.card,
+                borderRadius: radius,
+              ),
+              // Painted over the box, so focus never moves the contents.
+              foregroundDecoration: BoxDecoration(
+                borderRadius: radius,
+                border: Border.all(color: edge, width: _focused ? 1.6 : 1),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text.rich(
+                    TextSpan(
+                      text: widget.label,
+                      children: [
+                        if (widget.required)
+                          const TextSpan(
+                            text: ' *',
+                            semanticsLabel: ', required',
+                            style: TextStyle(color: AppColors.danger),
+                          ),
+                      ],
+                    ),
+                    style: text.labelMedium?.copyWith(
+                      color: _focused ? AppColors.royal : AppColors.inkMuted,
+                    ),
                   ),
-              ],
-            ),
-            style: text.labelMedium?.copyWith(color: AppColors.inkMuted),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          child,
-          if (error != null)
-            Semantics(
-              liveRegion: true,
-              child: Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.xs),
-                child: Text(
-                  error!,
-                  style: text.bodySmall?.copyWith(color: AppColors.danger),
-                ),
+                  const SizedBox(height: 2),
+                  widget.child,
+                  ?widget.footer,
+                ],
               ),
             ),
-          ?footer,
-        ],
+            if (error != null)
+              Semantics(
+                liveRegion: true,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.xs,
+                    AppSpacing.lg,
+                    0,
+                  ),
+                  child: Text(
+                    error,
+                    style: text.bodySmall?.copyWith(color: AppColors.danger),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -217,8 +319,11 @@ class ToggleCard extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: AppSpacing.md),
     child: Material(
-      color: AppColors.fieldFill,
-      borderRadius: BorderRadius.circular(AppRadius.field),
+      color: AppColors.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.field),
+        side: const BorderSide(color: AppColors.fieldBorder),
+      ),
       clipBehavior: Clip.antiAlias,
       child: SwitchListTile(
         title: Text(title, style: Theme.of(context).textTheme.titleSmall),

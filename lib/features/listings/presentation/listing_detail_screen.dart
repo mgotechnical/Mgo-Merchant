@@ -237,8 +237,12 @@ class _Body extends StatelessWidget {
                   .where((o) => o.value == value)
                   .map((o) => o.label)
                   .firstOrNull ??
-              value,
-        _ => spec.field == ListingField.weight ? '$value g' : value,
+              // A grade that no longer has a rate keeps its purity name.
+              (spec.field == ListingField.gradeId ? listing.purity : value),
+        _ =>
+          spec.field == ListingField.weight
+              ? '$value ${content.weightUnit}'
+              : value,
       };
     }
 
@@ -264,7 +268,11 @@ class _Body extends StatelessWidget {
         'Purity',
         listing.purity.isEmpty ? '—' : listing.purity,
       ),
-      (Icons.scale_rounded, 'Weight', weight.isEmpty ? '—' : '$weight g'),
+      (
+        Icons.scale_rounded,
+        'Weight',
+        weight.isEmpty ? '—' : '$weight ${content.weightUnit}',
+      ),
       (Icons.verified_rounded, 'Hallmark', content.hasHallmark ? 'Yes' : 'No'),
     ];
 
@@ -456,10 +464,11 @@ class _Body extends StatelessWidget {
                   children: [
                     ...rows(schema?.details ?? const []),
                     KeyValueRow('Hallmark', content.hasHallmark ? 'Yes' : 'No'),
-                    KeyValueRow(
-                      'Open to exchange',
-                      content.openForExchange ? 'Yes' : 'No',
-                    ),
+                    if (config.exchangeOptions.isNotEmpty)
+                      KeyValueRow(
+                        'Open to exchange',
+                        content.openForExchange ? 'Yes' : 'No',
+                      ),
                     ...rows(schema?.more ?? const []),
                   ],
                 ),

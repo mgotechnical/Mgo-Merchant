@@ -145,6 +145,7 @@ ListingFormSchema _schema(MetalType metal) => ListingFormSchema(
 );
 
 AppConfig sampleAppConfig() => AppConfig(
+  promotions: true,
   categories: _categories(),
   schemas: {for (final metal in MetalType.values) metal: _schema(metal)},
   uploadRules: const UploadRules(
@@ -280,32 +281,26 @@ AppConfig sampleAppConfig() => AppConfig(
 /// Sample plans. Real plans, prices and limits come from the backend.
 const samplePlans = [
   Plan(
-    code: 'SAMPLE_STARTER',
-    name: 'Starter',
-    monthlyPrice: Money.rupees(999),
-    listingLimit: 10,
-    features: ['10 live or pending listings', 'Basic reports'],
-  ),
-  Plan(
-    code: 'SAMPLE_GROWTH',
-    name: 'Growth',
-    monthlyPrice: Money.rupees(2499),
-    listingLimit: 30,
-    features: [
-      '30 live or pending listings',
-      'All reports',
-      'Customer follow-ups',
-    ],
+    code: 'SAMPLE_BASIC',
+    name: 'MGO Basic',
+    monthlyPrice: Money.rupees(1499),
+    listingLimit: null,
+    goldMaxG: 50,
+    features: ['Gold items up to 50 g each', 'Unlimited listings'],
   ),
   Plan(
     code: 'SAMPLE_PREMIUM',
-    name: 'Premium',
+    name: 'MGO Premium',
+    monthlyPrice: Money.rupees(2999),
+    listingLimit: null,
+    goldMaxG: 150,
+    features: ['Gold items up to 150 g each', 'Unlimited listings'],
+  ),
+  Plan(
+    code: 'SAMPLE_ROYAL',
+    name: 'MGO Royal',
     monthlyPrice: Money.rupees(5999),
-    listingLimit: 100,
-    features: [
-      '100 live or pending listings',
-      'All reports',
-      'Priority support',
-    ],
+    listingLimit: null,
+    features: ['Gold items of any weight', 'Unlimited listings'],
   ),
 ];

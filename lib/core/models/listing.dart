@@ -64,7 +64,17 @@ enum ListingField {
   gstCharges('gstCharges', 'GST amount'),
   overallCost('overallCost', 'Overall cost'),
   expectedSellingPrice('expectedSellingPrice', 'Selling price'),
-  exchangeType('exchangeType', 'Exchange for');
+  exchangeType('exchangeType', 'Exchange for'),
+  // Used with live-rate pricing, where the server works out the price.
+  gradeId('metal1GradeId', 'Grade'),
+  secondGradeId('metal2GradeId', 'Second metal grade'),
+  secondQuantity('metal2Qty', 'Second metal quantity'),
+  diamondMakingCharges('diamondMakingCharges', 'Diamond making charges'),
+  wastagePercent('wastagePercent', 'Wastage (%)'),
+  gstPercent('gstPercent', 'GST (%)'),
+  extraAmount('extraAmount', 'Extra amount'),
+  latitude('latitude', 'Latitude'),
+  longitude('longitude', 'Longitude');
 
   const ListingField(this.wire, this.label);
   final String wire;
@@ -92,8 +102,11 @@ class FileImageRef extends ImageRef {
 }
 
 class NetworkImageRef extends ImageRef {
-  const NetworkImageRef(this.url);
+  const NetworkImageRef(this.url, {this.remotePath});
   final String url;
+
+  /// How the server refers to this photo when it is kept in a save.
+  final String? remotePath;
 }
 
 /// What the merchant typed. Text is kept raw so nothing is lost after a
@@ -121,6 +134,25 @@ class ListingContent {
 
   String value(ListingField field) => values[field]?.trim() ?? '';
 
+  /// Loose diamonds are weighed in carats when priced from a grade.
+  String get weightUnit =>
+      metal == MetalType.diamond && value(ListingField.gradeId).isNotEmpty
+      ? 'ct'
+      : 'g';
+
+  /// The gold in the piece, in milligrams, which merchant plans limit. Loose
+  /// diamonds carry it as their second metal; silver and platinum have none.
+  int get goldMilligrams {
+    final field = switch (metal) {
+      MetalType.gold => ListingField.weight,
+      MetalType.diamond when value(ListingField.secondGradeId).isNotEmpty =>
+        ListingField.secondQuantity,
+      _ => null,
+    };
+    if (field == null) return 0;
+    return Weight.tryParse(value(field))?.milligrams ?? 0;
+  }
+
   ListingContent withValue(ListingField field, String value) =>
       copyWith(values: {...values, field: value});
 
@@ -133,7 +165,11 @@ class ListingContent {
       ..remove(ListingField.shape)
       ..remove(ListingField.clarity)
       ..remove(ListingField.carat)
-      ..remove(ListingField.numberOfDiamonds);
+      ..remove(ListingField.numberOfDiamonds)
+      ..remove(ListingField.gradeId)
+      ..remove(ListingField.secondGradeId)
+      ..remove(ListingField.secondQuantity)
+      ..remove(ListingField.diamondMakingCharges);
     return ListingContent(
       metal: next,
       values: kept,
@@ -197,7 +233,11 @@ class Listing {
     this.publishedAt,
     this.adminNote,
     this.hasBookingHistory = false,
+    this.version = 0,
   });
+
+  /// The server's edit counter; a save based on an older one is refused.
+  final int version;
 
   final String id;
 
@@ -244,5 +284,6 @@ class Listing {
     publishedAt: publishedAt ?? this.publishedAt,
     adminNote: clearAdminNote ? null : adminNote ?? this.adminNote,
     hasBookingHistory: hasBookingHistory,
+    version: version,
   );
 }

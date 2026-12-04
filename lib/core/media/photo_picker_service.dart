@@ -12,13 +12,17 @@ import '../models/listing.dart';
 enum PhotoSource { camera, gallery }
 
 abstract interface class PhotoPickerService {
-  /// Returns up to [limit] cropped photos; empty when the user cancels.
+  /// Returns up to [limit] photos; empty when the user cancels.
   ///
-  /// [portrait] crops to the 3:4 listing shape, otherwise square.
+  /// [portrait] crops to the 3:4 listing shape, otherwise square. [wide] crops
+  /// to the 16:9 banner shape. [crop] false keeps the whole picture, as for
+  /// documents.
   Future<List<FileImageRef>> pick(
     PhotoSource source, {
     required int limit,
     bool portrait = true,
+    bool crop = true,
+    bool wide = false,
   });
 }
 
@@ -30,6 +34,8 @@ class DevicePhotoPickerService implements PhotoPickerService {
     PhotoSource source, {
     required int limit,
     bool portrait = true,
+    bool crop = true,
+    bool wide = false,
   }) async {
     try {
       final List<XFile> picked;
@@ -52,9 +58,15 @@ class DevicePhotoPickerService implements PhotoPickerService {
 
       final result = <FileImageRef>[];
       for (final file in picked.take(limit)) {
+        if (!crop) {
+          result.add(FileImageRef(file.path, await File(file.path).length()));
+          continue;
+        }
         final cropped = await ImageCropper().cropImage(
           sourcePath: file.path,
-          aspectRatio: portrait
+          aspectRatio: wide
+              ? const CropAspectRatio(ratioX: 16, ratioY: 9)
+              : portrait
               ? const CropAspectRatio(ratioX: 3, ratioY: 4)
               : const CropAspectRatio(ratioX: 1, ratioY: 1),
           compressQuality: 90,

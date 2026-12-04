@@ -5,13 +5,16 @@ import 'package:go_router/go_router.dart';
 import '../../../app/router/routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
+import '../../../core/config/app_mode.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/models/merchant.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../data/providers/repository_providers.dart';
 import '../../../shared/widgets/buttons.dart';
 import '../../../shared/widgets/chips.dart';
 import '../../../shared/widgets/headers.dart';
 import '../../../shared/widgets/sheets.dart';
+import '../../legal/presentation/legal_links.dart';
 import '../providers/session_controller.dart';
 
 class AccountStatusScreen extends ConsumerStatefulWidget {
@@ -24,6 +27,20 @@ class AccountStatusScreen extends ConsumerStatefulWidget {
 
 class _AccountStatusScreenState extends ConsumerState<AccountStatusScreen> {
   var _checking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Someone who chose to register goes straight on to the form.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !ref.read(registerIntentProvider)) return;
+      ref.read(registerIntentProvider.notifier).set(false);
+      final session = ref.read(sessionProvider).session;
+      if (session?.accountStatus == AccountStatus.registered) {
+        context.push(Routes.register);
+      }
+    });
+  }
 
   Future<void> _checkAgain() async {
     setState(() => _checking = true);
@@ -43,10 +60,15 @@ class _AccountStatusScreenState extends ConsumerState<AccountStatusScreen> {
     if (session == null) return const Scaffold();
     final status = session.accountStatus;
     final text = Theme.of(context).textTheme;
+    final live = ref.watch(appModeProvider) == AppMode.live;
     final (icon, title) = switch (status) {
       AccountStatus.registered => (
         Icons.person_add_alt_1_rounded,
         'Not a merchant yet',
+      ),
+      AccountStatus.customerNumber => (
+        Icons.phone_disabled_rounded,
+        'Use a different number',
       ),
       AccountStatus.pendingApproval => (
         Icons.hourglass_top_rounded,
@@ -111,12 +133,23 @@ class _AccountStatusScreenState extends ConsumerState<AccountStatusScreen> {
                   const SizedBox(height: AppSpacing.xxl),
                   if (status == AccountStatus.registered)
                     PrimaryButton(
-                      label: 'Request merchant access',
+                      label: 'Register your business',
                       onPressed: () async {
+                        // Live requests need the verified number, so the
+                        // sign-in is kept.
+                        if (live) {
+                          await context.push<void>(Routes.register);
+                          return;
+                        }
                         final router = GoRouter.of(context);
                         await ref.read(sessionProvider.notifier).signOut();
                         router.go(Routes.register);
                       },
+                    )
+                  else if (status == AccountStatus.customerNumber)
+                    PrimaryButton(
+                      label: 'Sign in with another number',
+                      onPressed: ref.read(sessionProvider.notifier).signOut,
                     )
                   else if (status != AccountStatus.deactivated)
                     PrimaryButton(
@@ -124,15 +157,35 @@ class _AccountStatusScreenState extends ConsumerState<AccountStatusScreen> {
                       busy: _checking,
                       onPressed: _checkAgain,
                     ),
+                  if (live && status == AccountStatus.rejected) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    OutlinedButton(
+                      onPressed: () => context.push(Routes.register),
+                      child: const Text('Register again'),
+                    ),
+                  ],
                   const SizedBox(height: AppSpacing.md),
                   OutlinedButton(
                     onPressed: () => context.push(Routes.support),
                     child: const Text('Contact support'),
                   ),
-                  TextButton(
-                    onPressed: ref.read(sessionProvider.notifier).signOut,
-                    child: const Text('Sign out'),
-                  ),
+                  if (status != AccountStatus.customerNumber)
+                    TextButton(
+                      onPressed: ref.read(sessionProvider.notifier).signOut,
+                      child: const Text('Sign out'),
+                    ),
+                  if (status == AccountStatus.registered ||
+                      status == AccountStatus.pendingApproval ||
+                      status == AccountStatus.rejected)
+                    TextButton(
+                      onPressed: () => context.push(Routes.deleteAccount),
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.danger,
+                      ),
+                      child: const Text('Delete my registration'),
+                    ),
+                  const SizedBox(height: AppSpacing.md),
+                  const LegalLinks(),
                 ],
               ),
             ),

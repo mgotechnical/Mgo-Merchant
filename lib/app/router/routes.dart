@@ -5,6 +5,15 @@ abstract final class Routes {
   static const register = '/register';
   static const accountStatus = '/account-status';
   static const support = '/support';
+  static const privacy = '/legal/privacy';
+  static const terms = '/legal/terms';
+  static const deleteAccount = '/delete-account';
+
+  /// Help, with the subject already written.
+  static String supportAbout(String subject) =>
+      Uri(path: support, queryParameters: {'subject': subject}).toString();
+
+  static String supportRequest(String id) => '$support/requests/$id';
 
   static const home = '/home';
   static const listings = '/listings';
@@ -29,5 +38,12 @@ abstract final class Routes {
   static const notifications = '/notifications';
   static const editProfile = '/profile/edit';
   static const subscription = '/profile/subscription';
+  static const kyc = '/profile/kyc';
+  static const storeQr = '/profile/store-qr';
+  static const promotions = '/profile/promotions';
+  static const newPromotion = '/profile/promotions/new';
+  static String promotion(String id) => '/profile/promotions/$id';
+  static String editPromotion(String id) => '/profile/promotions/$id/edit';
   static const settings = '/profile/settings';
+  static const blockedCustomers = '/profile/settings/blocked';
 }

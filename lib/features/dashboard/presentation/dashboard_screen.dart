@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/router/routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
+import '../../../core/models/account.dart';
 import '../../../core/models/crm.dart';
 import '../../../core/models/listing.dart';
 import '../../../core/models/merchant.dart';
@@ -91,6 +92,7 @@ class DashboardScreen extends ConsumerWidget {
                     if (!firstUse) ...[
                       const SizedBox(height: AppSpacing.xl),
                       const _Promo(),
+                      const _Promote(),
                       const SectionHeader('Your listings'),
                       AsyncView(
                         value: counts,
@@ -153,13 +155,10 @@ class _Hero extends ConsumerWidget {
                   const SizedBox(height: AppSpacing.xl),
                   _Performance(data),
                   const SizedBox(height: AppSpacing.lg),
-                  Reveal(
-                    index: 1,
-                    child: MetricTiles(
-                      data.totals,
-                      previous: data.previous,
-                      onTap: () => context.go(Routes.reports),
-                    ),
+                  MetricTiles(
+                    data.totals,
+                    previous: data.previous,
+                    onTap: () => context.go(Routes.reports),
                   ),
                 ],
               ],
@@ -267,14 +266,18 @@ class _Notices extends ConsumerWidget {
           tone: profile.kycStatus.tone,
           title: profile.kycStatus.label,
           message: 'You can save drafts, but publishing waits for KYC.',
-          action: 'View profile',
-          onAction: () => context.go(Routes.profile),
+          action: profile.kycStatus == KycStatus.pending
+              ? 'View documents'
+              : 'Upload documents',
+          onAction: () => context.push(Routes.kyc),
         ),
       if (plan != null && !plan.active)
         NoticeCard(
           tone: Tone.danger,
-          title: 'Your ${plan.plan.name} plan has expired',
-          message: 'Publishing is blocked until it is renewed.',
+          title: plan.plan.code == Subscription.noPlan
+              ? 'You have no active plan'
+              : 'Your ${plan.plan.name} plan has expired',
+          message: 'You can save drafts. Publishing needs a plan.',
           action: 'View plan',
           onAction: () => context.push(Routes.subscription),
         ),
@@ -374,6 +377,7 @@ class _Performance extends ConsumerWidget {
             metrics: const [Metric.views],
             onDark: true,
             height: 150,
+            animate: false,
           ),
         ],
       ),
@@ -515,6 +519,43 @@ class _QuickActions extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// Leads to paid banners, while MGO sells them.
+class _Promote extends ConsumerWidget {
+  const _Promote();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!(ref.watch(appConfigProvider).value?.promotions ?? false)) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.md),
+      child: SoftCard(
+        onTap: () => context.push(Routes.promotions),
+        child: Row(
+          children: [
+            const Icon(Icons.campaign_rounded, color: AppColors.goldInk),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Promote your shop',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const Text('Show a banner on the MGO home screen.'),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded),
+          ],
+        ),
+      ),
     );
   }
 }

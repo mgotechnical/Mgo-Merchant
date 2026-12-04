@@ -48,6 +48,12 @@ final enquiryCountsProvider = FutureProvider<Map<String, int>>((ref) {
   return ref.watch(enquiryRepositoryProvider).statusCounts();
 });
 
+final blockedCustomersProvider =
+    FutureProvider.autoDispose<List<BlockedCustomer>>((ref) {
+      ref.watch(dataRevisionProvider);
+      return ref.watch(enquiryRepositoryProvider).blockedCustomers();
+    });
+
 class CustomerQueryController extends Notifier<CustomerQuery> {
   @override
   CustomerQuery build() => const CustomerQuery();

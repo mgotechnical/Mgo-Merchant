@@ -130,7 +130,7 @@ class _Chip extends StatelessWidget {
                 borderRadius: radius,
                 border: selected || onDark
                     ? null
-                    : Border.all(color: AppColors.cardEdge),
+                    : Border.all(color: AppColors.fieldBorder),
               ),
               child: Text(
                 label,

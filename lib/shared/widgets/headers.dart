@@ -129,11 +129,15 @@ class AuthScaffold extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.child,
+    this.sheetColor = AppColors.card,
   });
 
   final String title;
   final String subtitle;
   final Widget child;
+
+  /// The sheet below the header; cards need the page colour behind them.
+  final Color sheetColor;
 
   @override
   Widget build(BuildContext context) {
@@ -218,9 +222,9 @@ class AuthScaffold extends StatelessWidget {
               SliverToBoxAdapter(
                 child: Container(
                   width: double.infinity,
-                  decoration: const BoxDecoration(
-                    color: AppColors.card,
-                    borderRadius: BorderRadius.vertical(
+                  decoration: BoxDecoration(
+                    color: sheetColor,
+                    borderRadius: const BorderRadius.vertical(
                       top: Radius.circular(AppRadius.sheet),
                     ),
                   ),
@@ -234,7 +238,7 @@ class AuthScaffold extends StatelessWidget {
                 ),
               ),
               // Starts a pixel higher than the sheet ends so no seam shows.
-              const SliverFillRemaining(
+              SliverFillRemaining(
                 hasScrollBody: false,
                 child: Stack(
                   clipBehavior: Clip.none,
@@ -244,7 +248,7 @@ class AuthScaffold extends StatelessWidget {
                       bottom: 0,
                       left: 0,
                       right: 0,
-                      child: ColoredBox(color: AppColors.card),
+                      child: ColoredBox(color: sheetColor),
                     ),
                   ],
                 ),

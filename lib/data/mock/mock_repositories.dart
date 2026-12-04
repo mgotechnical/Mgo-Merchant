@@ -2,9 +2,13 @@ import '../../core/errors/app_exception.dart';
 import '../../core/models/account.dart';
 import '../../core/models/catalog_config.dart';
 import '../../core/models/crm.dart';
+import '../../core/models/kyc.dart';
 import '../../core/models/listing.dart';
 import '../../core/models/merchant.dart';
+import '../../core/models/pricing.dart';
+import '../../core/models/registration.dart';
 import '../../core/models/reporting.dart';
+import '../../core/models/support.dart';
 import '../../core/paging/paged_controller.dart';
 import '../../core/rules/listing_rules.dart';
 import '../../core/rules/report_rules.dart';
@@ -70,6 +74,14 @@ class MockMerchantRepository implements MerchantRepository {
       backend.run(() => backend.store.profile);
 
   @override
+  Future<StoreQr> storeQr() => backend.run(
+    () => const StoreQr(
+      code: 'SAMPLE01',
+      link: 'https://example.invalid/m/SAMPLE01',
+    ),
+  );
+
+  @override
   Future<MerchantProfile> updateProfile(MerchantProfile profile) =>
       backend.run(() {
         if (profile.businessName.trim().isEmpty ||
@@ -81,6 +93,56 @@ class MockMerchantRepository implements MerchantRepository {
         }
         return backend.store.profile = profile;
       });
+}
+
+class MockKycRepository implements KycRepository {
+  const MockKycRepository(this.backend);
+  final MockBackend backend;
+
+  MockStore get _store => backend.store;
+
+  KycRecord _record() {
+    final status = _store.profile.kycStatus;
+    return KycRecord(
+      status: status,
+      documents:
+          _store.kycDocuments ??
+          [
+            if (status != KycStatus.notSubmitted)
+              KycDocument(id: 'k-1', name: 'PAN card', status: status),
+          ],
+    );
+  }
+
+  @override
+  Future<KycRecord> load() => backend.run(_record);
+
+  @override
+  Future<KycRecord> submit(List<KycUpload> documents) => backend.run(() {
+    if (!_record().canSubmit) {
+      throw const AppException(
+        AppErrorKind.forbidden,
+        'Your documents are already with MGO.',
+      );
+    }
+    if (documents.isEmpty || documents.length > maxKycDocuments) {
+      throw const AppException(
+        AppErrorKind.validation,
+        'Add between 1 and $maxKycDocuments documents.',
+      );
+    }
+    _store.profile = _store.profile.copyWith(kycStatus: KycStatus.pending);
+    _store.kycDocuments = [
+      for (final (index, upload) in documents.indexed)
+        KycDocument(
+          id: 'k-${index + 1}',
+          name: upload.name,
+          status: KycStatus.pending,
+          image: upload.file,
+        ),
+    ];
+    return _record();
+  });
 }
 
 class MockListingRepository implements ListingRepository {
@@ -96,6 +158,9 @@ class MockListingRepository implements ListingRepository {
     kycStatus: _store.profile.kycStatus,
     subscription: _store.subscription(),
   );
+
+  @override
+  Future<PricePreview?> previewPrice(ListingContent content) async => null;
 
   @override
   Future<PageResult<ListingPerformance>> fetchPage(
@@ -177,8 +242,14 @@ class MockListingRepository implements ListingRepository {
     }
   }
 
-  void _requirePublishable({required bool alreadyCounted}) {
-    final blocker = _context.publishBlocker(alreadyCounted: alreadyCounted);
+  void _requirePublishable({
+    required bool alreadyCounted,
+    required ListingContent content,
+  }) {
+    final blocker = _context.publishBlocker(
+      alreadyCounted: alreadyCounted,
+      content: content,
+    );
     if (blocker != null) {
       throw AppException(AppErrorKind.forbidden, blocker);
     }
@@ -205,11 +276,15 @@ class MockListingRepository implements ListingRepository {
     String? id,
     DateTime? expectedUpdatedAt,
     required bool submit,
+    int? expectedVersion,
+    void Function(double progress)? onProgress,
   }) => backend.run(() {
     final now = _store.clock.nowUtc();
     if (id == null) {
       _validate(content, forSubmit: submit);
-      if (submit) _requirePublishable(alreadyCounted: false);
+      if (submit) {
+        _requirePublishable(alreadyCounted: false, content: content);
+      }
       final newId = _store.nextId('l');
       final listing = Listing(
         id: newId,
@@ -249,8 +324,14 @@ class MockListingRepository implements ListingRepository {
     // Live, paused and pending listings must stay complete.
     _validate(content, forSubmit: submit || !editable);
     final ListingStatus status;
+    if (!editable && content.goldMilligrams != current.content.goldMilligrams) {
+      final heavy = PublishContext.goldBlocker(_store.subscription(), content);
+      if (heavy != null) throw AppException(AppErrorKind.forbidden, heavy);
+    }
     if (editable) {
-      if (submit) _requirePublishable(alreadyCounted: false);
+      if (submit) {
+        _requirePublishable(alreadyCounted: false, content: content);
+      }
       status = submit ? ListingStatus.pending : current.status;
     } else {
       status = ListingActionPolicy.requiresReview(current, content)
@@ -611,6 +692,37 @@ class MockEnquiryRepository implements EnquiryRepository {
     _store.enquiries[index] = enquiry.copyWith(customerId: customer.id);
     return customer;
   });
+
+  @override
+  Future<void> blockSender(String id) => backend.run(() {
+    final enquiry = _store.enquiries[_index(id)];
+    bool theirs(Enquiry e) => e.phone == enquiry.phone;
+    _store.hiddenEnquiries.addAll(_store.enquiries.where(theirs));
+    _store.enquiries.removeWhere(theirs);
+    _store.blocked.insert(
+      0,
+      BlockedCustomer(
+        id: _store.nextId('b'),
+        name: enquiry.customerName,
+        phone: enquiry.phone,
+        blockedAt: _store.clock.nowUtc(),
+      ),
+    );
+  });
+
+  @override
+  Future<List<BlockedCustomer>> blockedCustomers() =>
+      backend.run(() => List.of(_store.blocked));
+
+  @override
+  Future<void> unblock(String blockedId) => backend.run(() {
+    final index = _store.blocked.indexWhere((b) => b.id == blockedId);
+    if (index < 0) _notFound('blocked customer');
+    final phone = _store.blocked.removeAt(index).phone;
+    bool theirs(Enquiry e) => e.phone == phone;
+    _store.enquiries.addAll(_store.hiddenEnquiries.where(theirs));
+    _store.hiddenEnquiries.removeWhere(theirs);
+  });
 }
 
 class MockCustomerRepository implements CustomerRepository {
@@ -825,9 +937,6 @@ class MockSubscriptionRepository implements SubscriptionRepository {
   @override
   Future<Subscription> current() =>
       backend.run(() => backend.store.subscription());
-
-  @override
-  Future<List<Plan>> plans() => backend.run(() => samplePlans);
 }
 
 class MockSupportRepository implements SupportRepository {
@@ -846,6 +955,30 @@ class MockSupportRepository implements SupportRepository {
         'Add a subject and a message of at least 10 characters.',
       );
     }
-    return backend.store.nextId('SAMPLE');
+    final reference = backend.store.nextId('SAMPLE');
+    backend.store.supportRequests.insert(
+      0,
+      SupportRequest(
+        id: reference.toLowerCase(),
+        reference: reference,
+        subject: subject.trim(),
+        message: message.trim(),
+        status: SupportStatus.open,
+        createdAt: backend.store.clock.nowUtc(),
+      ),
+    );
+    return reference;
+  });
+
+  @override
+  Future<List<SupportRequest>> requests() =>
+      backend.run(() => List.of(backend.store.supportRequests));
+
+  @override
+  Future<SupportRequest> request(String id) => backend.run(() {
+    for (final request in backend.store.supportRequests) {
+      if (request.id == id) return request;
+    }
+    _notFound('request');
   });
 }

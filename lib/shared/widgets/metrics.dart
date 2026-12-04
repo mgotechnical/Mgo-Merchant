@@ -257,3 +257,31 @@ class InitialsAvatar extends StatelessWidget {
     );
   }
 }
+
+/// Says when counting began, if that is after the period starts, so empty
+/// early days are not read as no interest.
+class TrackingNote extends StatelessWidget {
+  const TrackingNote({super.key, required this.since, required this.range});
+
+  final DateTime? since;
+  final DateRange range;
+
+  @override
+  Widget build(BuildContext context) {
+    final from = since;
+    if (from == null || !from.isAfter(range.start)) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.xs),
+      child: Text(
+        'Counting began on ${Formatters.day(from)}. Earlier days show no '
+        'activity.',
+        textAlign: TextAlign.center,
+        style: Theme.of(
+          context,
+        ).textTheme.bodySmall?.copyWith(color: AppColors.inkMuted),
+      ),
+    );
+  }
+}

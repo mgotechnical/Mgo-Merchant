@@ -10,11 +10,19 @@ enum AppErrorKind {
 
 /// The only error type repositories throw.
 class AppException implements Exception {
-  const AppException(this.kind, this.message, {this.fieldErrors = const {}});
+  const AppException(
+    this.kind,
+    this.message, {
+    this.fieldErrors = const {},
+    this.code,
+  });
 
   final AppErrorKind kind;
   final String message;
   final Map<String, String> fieldErrors;
+
+  /// The server's reason code, when it sends one.
+  final String? code;
 
   bool get isOffline => kind == AppErrorKind.network;
 

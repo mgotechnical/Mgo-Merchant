@@ -1,34 +1,63 @@
+import '../../core/models/address.dart';
 import '../../core/models/account.dart';
+import '../../core/models/billing.dart';
 import '../../core/models/catalog_config.dart';
 import '../../core/models/crm.dart';
+import '../../core/models/kyc.dart';
 import '../../core/models/listing.dart';
 import '../../core/models/merchant.dart';
+import '../../core/models/promotion.dart';
+import '../../core/models/pricing.dart';
+import '../../core/models/registration.dart';
 import '../../core/models/reporting.dart';
+import '../../core/models/support.dart';
 import '../../core/paging/paged_controller.dart';
 import '../../core/rules/listing_rules.dart';
 
 // Contracts the UI depends on. Every method throws `AppException`, and none
 // takes a merchant id: the server derives it from the authenticated session.
 
+/// Address suggestions while the merchant types.
+abstract interface class AddressRepository {
+  /// Null when suggestions are switched off. [session] groups one search.
+  Future<List<AddressSuggestion>?> suggest(String query, String session);
+
+  Future<PlaceAddress> details(String placeId, String session);
+}
+
 abstract interface class AuthRepository {
   Future<void> requestOtp(String phone);
+
+  /// Tells the person where the latest code is to be found.
+  String get codeNotice;
   Future<Session> verifyOtp(String phone, String code);
-  Future<void> registerInterest({
-    required String businessName,
-    required String ownerName,
-    required String phone,
-    required String city,
-  });
+
+  /// Sends a business registration for MGO to approve.
+  Future<void> register(MerchantRegistration registration);
   Future<Session?> restoreSession();
 
   /// Re-reads the account state of a signed-in number.
   Future<Session> refresh(Session session);
   Future<void> signOut();
+
+  /// Permanently deletes the merchant account, or the registration of a number
+  /// that is not yet a merchant, and signs out.
+  Future<void> deleteAccount(Session session);
 }
 
 abstract interface class MerchantRepository {
   Future<MerchantProfile> getProfile();
   Future<MerchantProfile> updateProfile(MerchantProfile profile);
+
+  /// The code customers scan to open this merchant's store.
+  Future<StoreQr> storeQr();
+}
+
+abstract interface class KycRepository {
+  Future<KycRecord> load();
+
+  /// Sends documents for verification, replacing any rejected ones.
+  Future<KycRecord> submit(List<KycUpload> documents);
 }
 
 abstract interface class ConfigRepository {
@@ -110,13 +139,19 @@ abstract interface class ListingRepository {
 
   /// Creates or updates. [submit] sends it to MGO review.
   ///
-  /// [expectedUpdatedAt] guards against overwriting a newer edit.
+  /// [expectedUpdatedAt] and [expectedVersion] guard against overwriting a
+  /// newer edit. [onProgress] reports photo upload from 0 to 1.
   Future<Listing> save(
     ListingContent content, {
     String? id,
     DateTime? expectedUpdatedAt,
+    int? expectedVersion,
     required bool submit,
+    void Function(double progress)? onProgress,
   });
+
+  /// The live price for [content], or null when prices are typed by hand.
+  Future<PricePreview?> previewPrice(ListingContent content);
   Future<Listing> performAction(String id, ListingAction action);
   Future<void> delete(String id);
 }
@@ -164,6 +199,14 @@ abstract interface class EnquiryRepository {
 
   /// Copies the enquirer into the customer book, or links the existing record.
   Future<Customer> saveToCustomerBook(String id);
+
+  /// Hides every enquiry from this enquiry's sender, including later ones, and
+  /// tells MGO.
+  Future<void> blockSender(String id);
+  Future<List<BlockedCustomer>> blockedCustomers();
+
+  /// Brings the person's enquiries back.
+  Future<void> unblock(String blockedId);
 }
 
 class CustomerQuery {
@@ -214,12 +257,71 @@ abstract interface class NotificationRepository {
 
 abstract interface class SubscriptionRepository {
   Future<Subscription> current();
-  Future<List<Plan>> plans();
+}
+
+/// Buying plans. The server checks every purchase before the plan starts.
+abstract interface class BillingRepository {
+  Future<BillingOverview> overview();
+  Future<void> confirmApple(String signedTransaction);
+  Future<void> confirmGoogle(String purchaseToken);
+
+  /// [token] is Google Play's, given when the merchant chose Razorpay.
+  Future<RazorpayOrder> startRazorpay({
+    required String planId,
+    required BillingCycle cycle,
+    required String token,
+  });
+  Future<void> confirmRazorpay(String paymentId, RazorpayReceipt receipt);
+}
+
+/// Paid banners on the MGO home screen.
+abstract interface class PromotionRepository {
+  Future<PromotionConfig> config();
+  Future<List<BannerCampaign>> list();
+  Future<BannerCampaign> get(String id);
+
+  /// Creates the banner, or changes [id]. [submit] sends it for review.
+  Future<BannerCampaign> save(
+    BannerDraft draft, {
+    String? id,
+    required bool submit,
+    String? requestId,
+  });
+  Future<void> delete(String id);
+  Future<SlotAvailability> availability(BannerDraft draft);
+
+  /// Null when area search is unavailable.
+  Future<List<AddressSuggestion>?> suggestAreas(String query, String session);
+  Future<AreaPoint> area(String placeId, String session);
+
+  /// Keeps a slot while the merchant pays.
+  Future<PaymentHold> startPayment(String id);
+  Future<void> cancelPayment(String id);
+
+  /// [id] is null for a purchase found while catching up.
+  Future<void> confirmApple(String signedTransaction, {String? id});
+  Future<void> confirmGoogle(
+    String purchaseToken, {
+    required String productId,
+    String? id,
+  });
+  Future<RazorpayOrder> startRazorpay(String id, {required String token});
+  Future<void> confirmRazorpay(
+    String id,
+    String paymentId,
+    RazorpayReceipt receipt,
+  );
 }
 
 abstract interface class SupportRepository {
+  /// Returns the reference MGO knows the request by.
   Future<String> createRequest({
     required String subject,
     required String message,
   });
+
+  /// This merchant's requests, newest first.
+  Future<List<SupportRequest>> requests();
+
+  Future<SupportRequest> request(String id);
 }

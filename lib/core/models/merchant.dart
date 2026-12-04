@@ -4,6 +4,7 @@ import 'tone.dart';
 /// Merchant account state, separate from KYC, listing and subscription state.
 enum AccountStatus {
   registered('Not registered', Tone.neutral),
+  customerNumber('Customer number', Tone.danger),
   pendingApproval('Pending approval', Tone.pending),
   active('Active', Tone.success),
   suspended('Suspended', Tone.danger),
@@ -43,7 +44,19 @@ class MerchantProfile {
     required this.merchantCode,
     this.statusReason,
     this.logo,
+    this.latitude,
+    this.longitude,
+    this.gstNumber = '',
   });
+
+  /// Given at registration; empty when the business has none.
+  final String gstNumber;
+
+  /// Where the shop is; listings use it so customers can find it.
+  final double? latitude;
+  final double? longitude;
+
+  bool get hasLocation => latitude != null && longitude != null;
 
   final String businessName;
   final String ownerName;
@@ -60,7 +73,7 @@ class MerchantProfile {
   final KycStatus kycStatus;
   final String merchantCode;
   final String? statusReason;
-  final FileImageRef? logo;
+  final ImageRef? logo;
 
   MerchantProfile copyWith({
     String? businessName,
@@ -71,7 +84,10 @@ class MerchantProfile {
     String? state,
     String? pincode,
     List<String>? categoryIds,
-    FileImageRef? logo,
+    ImageRef? logo,
+    double? latitude,
+    double? longitude,
+    KycStatus? kycStatus,
   }) => MerchantProfile(
     businessName: businessName ?? this.businessName,
     ownerName: ownerName ?? this.ownerName,
@@ -83,10 +99,13 @@ class MerchantProfile {
     pincode: pincode ?? this.pincode,
     categoryIds: categoryIds ?? this.categoryIds,
     accountStatus: accountStatus,
-    kycStatus: kycStatus,
+    kycStatus: kycStatus ?? this.kycStatus,
     merchantCode: merchantCode,
     statusReason: statusReason,
     logo: logo ?? this.logo,
+    latitude: latitude ?? this.latitude,
+    longitude: longitude ?? this.longitude,
+    gstNumber: gstNumber,
   );
 }
 

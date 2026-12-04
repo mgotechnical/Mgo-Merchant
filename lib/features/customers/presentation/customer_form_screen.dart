@@ -204,65 +204,80 @@ class _FormState extends ConsumerState<_Form> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _field(
-              _name,
-              'Name *',
-              Icons.person_outline_rounded,
-              errorKey: 'name',
+            FormSection(
+              title: 'Contact',
+              icon: Icons.person_outline_rounded,
+              children: [
+                _field(
+                  _name,
+                  'Name *',
+                  Icons.person_outline_rounded,
+                  errorKey: 'name',
+                ),
+                Listener(
+                  onPointerDown: (_) => _touched(),
+                  child: PhoneField(
+                    controller: _phone,
+                    enabled: !_saving,
+                    error: _errors['phone'],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                _field(
+                  _email,
+                  'Email',
+                  Icons.mail_outline_rounded,
+                  errorKey: 'email',
+                  keyboard: TextInputType.emailAddress,
+                ),
+                _field(_city, 'City', Icons.location_on_outlined),
+              ],
             ),
-            Listener(
-              onPointerDown: (_) => _touched(),
-              child: PhoneField(
-                controller: _phone,
-                enabled: !_saving,
-                error: _errors['phone'],
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            _field(
-              _email,
-              'Email',
-              Icons.mail_outline_rounded,
-              errorKey: 'email',
-              keyboard: TextInputType.emailAddress,
-            ),
-            _field(_city, 'City', Icons.location_on_outlined),
-            FieldCard(
-              label: 'How did you meet?',
-              child: ChipSelector<String>(
-                selected: _source,
-                onSelected: (v) => setState(() {
-                  _source = v;
-                  _dirty = true;
-                }),
-                items: [
-                  for (final s in widget.config.customerSources)
-                    ChoiceItem(s, s),
-                ],
-              ),
-            ),
-            FieldCard(
-              label: 'Tags',
-              child: Wrap(
-                spacing: AppSpacing.sm,
-                children: [
-                  for (final tag in {...widget.config.customerTags, ..._tags})
-                    FilterChip(
-                      label: Text(tag),
-                      selected: _tags.contains(tag),
-                      onSelected: (on) => setState(() {
-                        on ? _tags.add(tag) : _tags.remove(tag);
-                        _dirty = true;
-                      }),
-                    ),
-                ],
-              ),
-            ),
-            _field(
-              _note,
-              widget.customer == null ? 'Note' : 'Add a note',
-              Icons.notes_rounded,
-              lines: 2,
+            FormSection(
+              title: 'Details',
+              icon: Icons.sell_outlined,
+              children: [
+                FieldCard(
+                  label: 'How did you meet?',
+                  child: ChipSelector<String>(
+                    selected: _source,
+                    onSelected: (v) => setState(() {
+                      _source = v;
+                      _dirty = true;
+                    }),
+                    items: [
+                      for (final s in widget.config.customerSources)
+                        ChoiceItem(s, s),
+                    ],
+                  ),
+                ),
+                FieldCard(
+                  label: 'Tags',
+                  child: Wrap(
+                    spacing: AppSpacing.sm,
+                    children: [
+                      for (final tag in {
+                        ...widget.config.customerTags,
+                        ..._tags,
+                      })
+                        FilterChip(
+                          label: Text(tag),
+                          selected: _tags.contains(tag),
+                          onSelected: (on) => setState(() {
+                            on ? _tags.add(tag) : _tags.remove(tag);
+                            _dirty = true;
+                          }),
+                        ),
+                    ],
+                  ),
+                ),
+                _field(
+                  _note,
+                  widget.customer == null ? 'Note' : 'Add a note',
+                  Icons.notes_rounded,
+                  lines: 2,
+                ),
+              ],
             ),
             if (_failure != null) ...[
               NoticeCard(

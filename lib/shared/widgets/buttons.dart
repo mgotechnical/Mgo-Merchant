@@ -72,7 +72,7 @@ class PrimaryButton extends StatelessWidget {
   }
 }
 
-/// Soft grey pill for the secondary choice.
+/// Outlined pill for the secondary choice.
 class SecondaryButton extends StatelessWidget {
   const SecondaryButton({
     super.key,
@@ -94,8 +94,9 @@ class SecondaryButton extends StatelessWidget {
     final button = FilledButton(
       onPressed: onPressed,
       style: FilledButton.styleFrom(
-        backgroundColor: danger ? const Color(0xFFFBE9E7) : AppColors.fieldFill,
+        backgroundColor: danger ? const Color(0xFFFBE9E7) : AppColors.card,
         foregroundColor: danger ? AppColors.danger : AppColors.ink,
+        side: danger ? null : const BorderSide(color: AppColors.fieldBorder),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

@@ -7,7 +7,9 @@ import 'package:mgo_merchant/core/models/reporting.dart';
 import 'package:mgo_merchant/core/rules/listing_rules.dart';
 import 'package:mgo_merchant/core/utils/clock.dart';
 import 'package:mgo_merchant/data/mock/mock_auth_repository.dart';
+import 'package:mgo_merchant/data/mock/mock_promotions.dart';
 import 'package:mgo_merchant/data/mock/mock_repositories.dart';
+import 'package:mgo_merchant/core/models/promotion.dart';
 import 'package:mgo_merchant/data/mock/mock_store.dart';
 import 'package:mgo_merchant/data/mock/sample_scenario.dart';
 import 'package:mgo_merchant/data/repositories/repositories.dart';
@@ -189,6 +191,68 @@ void main() {
           failsWith(AppErrorKind.forbidden),
         );
       }
+    });
+
+    test(
+      'a banner is checked, reviewed and deleted only while unpaid',
+      () async {
+        final promotions = MockPromotionRepository(data);
+        await expectLater(
+          promotions.save(const BannerDraft(), submit: true),
+          failsWith(AppErrorKind.validation),
+        );
+        await expectLater(
+          promotions.delete('b-live'),
+          failsWith(AppErrorKind.forbidden),
+        );
+        await promotions.delete('b-approved');
+        expect((await promotions.list()).map((c) => c.id), ['b-live']);
+        expect(stateLabel('ANDHRA PRADESH'), 'Andhra Pradesh');
+        expect(stateLabel('JAMMU AND KASHMIR'), 'Jammu and Kashmir');
+      },
+    );
+
+    test('gold above the plan limit cannot be submitted', () async {
+      // The sample merchant is on Premium: up to 150 g.
+      final draft = byStatus(ListingStatus.draft).content;
+      ListingContent heavy(String grams) =>
+          draft.withValue(ListingField.weight, grams);
+      await expectLater(
+        listings.save(heavy('150.001'), submit: true),
+        failsWith(AppErrorKind.forbidden),
+      );
+      // It can still be kept as a draft, and the limit itself is allowed.
+      await listings.save(heavy('200'), submit: false);
+      final allowed = await listings.save(heavy('150'), submit: true);
+      expect(allowed.status, ListingStatus.pending);
+      await expectLater(
+        listings.save(
+          heavy('151'),
+          id: allowed.id,
+          submit: false,
+          expectedUpdatedAt: allowed.updatedAt,
+        ),
+        failsWith(AppErrorKind.forbidden),
+      );
+    });
+
+    test('counts only the gold in a piece', () {
+      const ring = ListingContent(
+        metal: MetalType.diamond,
+        values: {
+          ListingField.weight: '3',
+          ListingField.secondGradeId: 'gold-18k',
+          ListingField.secondQuantity: '8.5',
+        },
+      );
+      expect(ring.goldMilligrams, 8500);
+      expect(
+        const ListingContent(
+          metal: MetalType.silver,
+          values: {ListingField.weight: '900'},
+        ).goldMilligrams,
+        0,
+      );
     });
 
     test('expired plan and pending KYC block submission', () async {

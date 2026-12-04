@@ -9,6 +9,7 @@ enum NotificationType {
   performance,
   subscription,
   security,
+  general,
 }
 
 class AppNotification {
@@ -52,12 +53,18 @@ class Plan {
     required this.monthlyPrice,
     required this.listingLimit,
     required this.features,
+    this.goldMaxG,
   });
 
   final String code;
   final String name;
   final Money monthlyPrice;
-  final int listingLimit;
+
+  /// Null means unlimited.
+  final int? listingLimit;
+
+  /// Most gold, in grams, in one listing. Null means any weight.
+  final double? goldMaxG;
   final List<String> features;
 }
 
@@ -65,10 +72,16 @@ class Quota {
   const Quota(this.label, this.used, this.limit);
   final String label;
   final int used;
-  final int limit;
 
-  bool get isFull => used >= limit;
-  double get fraction => limit == 0 ? 1 : (used / limit).clamp(0, 1).toDouble();
+  /// Null means unlimited.
+  final int? limit;
+
+  bool get isFull => limit != null && used >= limit!;
+  double get fraction => switch (limit) {
+    null => 0,
+    0 => 1,
+    final max => (used / max).clamp(0, 1).toDouble(),
+  };
 }
 
 class Subscription {
@@ -81,10 +94,15 @@ class Subscription {
     required this.listingQuota,
   });
 
+  /// Plan code used when the merchant has no plan.
+  static const noPlan = 'NONE';
+
   final Plan plan;
   final bool active;
-  final DateTime startsOn;
-  final DateTime endsOn;
+
+  /// Null when there is no plan period, such as a plan without an end.
+  final DateTime? startsOn;
+  final DateTime? endsOn;
   final List<Quota> quotas;
 
   /// Counts Active plus Pending listings.

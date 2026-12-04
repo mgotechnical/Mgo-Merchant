@@ -63,12 +63,17 @@ class TrendLines extends StatelessWidget {
     required this.metrics,
     this.onDark = false,
     this.height = 180,
+    this.animate = true,
   });
 
   final Trend trend;
   final List<Metric> metrics;
   final bool onDark;
   final double height;
+
+  /// Draws a new line in place. The home header turns this off so a refresh
+  /// does not replay the curve and shift the card.
+  final bool animate;
 
   @override
   Widget build(BuildContext context) {
@@ -100,7 +105,7 @@ class TrendLines extends StatelessWidget {
         child: SizedBox(
           height: height,
           child: LineChart(
-            duration: MediaQuery.disableAnimationsOf(context)
+            duration: !animate || MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero
                 : const Duration(milliseconds: 250),
             LineChartData(

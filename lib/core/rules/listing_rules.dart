@@ -41,8 +41,24 @@ class PublishContext {
   final KycStatus kycStatus;
   final Subscription? subscription;
 
+  /// Why [content] carries more gold than the plan allows, or null.
+  static String? goldBlocker(
+    Subscription? subscription,
+    ListingContent content,
+  ) {
+    final max = subscription?.plan.goldMaxG;
+    if (max == null) return null;
+    final grams = content.goldMilligrams;
+    if (grams <= (max * 1000).round()) return null;
+    return 'Your plan allows gold items up to ${Weight((max * 1000).round()).toDecimalString()} g. '
+        'This one has ${Weight(grams).toDecimalString()} g of gold.';
+  }
+
   /// Why a listing cannot go to review or back live, or null.
-  String? publishBlocker({required bool alreadyCounted}) {
+  String? publishBlocker({
+    required bool alreadyCounted,
+    ListingContent? content,
+  }) {
     if (accountStatus != AccountStatus.active) {
       return 'Your account is not active.';
     }
@@ -52,6 +68,9 @@ class PublishContext {
     final plan = subscription;
     if (plan != null) {
       if (!plan.active) return 'Your plan has expired.';
+      if (content != null) {
+        if (goldBlocker(plan, content) case final reason?) return reason;
+      }
       if (!alreadyCounted && plan.listingQuota.isFull) {
         return 'Your plan allows ${plan.listingQuota.limit} live or pending '
             'listings.';
@@ -65,7 +84,10 @@ class PublishContext {
 /// check every action again.
 abstract final class ListingActionPolicy {
   static List<ActionOption> actionsFor(Listing listing, PublishContext ctx) {
-    final publish = ctx.publishBlocker(alreadyCounted: false);
+    final publish = ctx.publishBlocker(
+      alreadyCounted: false,
+      content: listing.content,
+    );
     final delete = ActionOption(
       ListingAction.delete,
       listing.hasBookingHistory
@@ -116,14 +138,45 @@ abstract final class ListingActionPolicy {
     ListingField.numberOfDiamonds,
   ];
 
+  static const _gradedReviewFields = [
+    ListingField.gradeId,
+    ListingField.weight,
+    ListingField.secondGradeId,
+    ListingField.secondQuantity,
+    ListingField.diamondType,
+    ListingField.numberOfDiamonds,
+  ];
+
   /// Whether saving [next] sends a live or paused listing back to review.
-  /// Price-only edits do not.
-  static bool requiresReview(Listing current, ListingContent next) {
+  /// Price-only edits do not. With [serverPricing] the rules mirror the
+  /// server's, where adding or removing a photo also needs review.
+  static bool requiresReview(
+    Listing current,
+    ListingContent next, {
+    bool serverPricing = false,
+  }) {
     if (current.status != ListingStatus.approved &&
         current.status != ListingStatus.shelved) {
       return false;
     }
     final old = current.content;
+    if (serverPricing) {
+      bool differs(ListingField f) {
+        final a = old.value(f), b = next.value(f);
+        // "12.5" and "12.50" are the same weight.
+        final x = double.tryParse(a), y = double.tryParse(b);
+        return x != null && y != null ? x != y : a != b;
+      }
+
+      // Reordering photos is not a change of photos.
+      final photos =
+          old.images.length != next.images.length ||
+          !old.images.toSet().containsAll(next.images);
+      return photos ||
+          old.metal != next.metal ||
+          old.hasHallmark != next.hasHallmark ||
+          _gradedReviewFields.any(differs);
+    }
     return old.metal != next.metal ||
         old.hasHallmark != next.hasHallmark ||
         _reviewFields.any((f) => old.value(f) != next.value(f));
@@ -167,12 +220,18 @@ abstract final class ListingValidator {
           spec.field == ListingField.productName || forSubmit && spec.required;
       if (value.isEmpty) {
         if (mustHave) {
-          errors[spec.field.wire] = '${spec.field.label} is required.';
+          errors[spec.field.wire] = '${spec.label} is required.';
         }
         continue;
       }
       final problem = _checkValue(spec, value);
       if (problem != null) errors[spec.field.wire] = problem;
+    }
+
+    if (forSubmit &&
+        content.value(ListingField.secondGradeId).isNotEmpty &&
+        content.value(ListingField.secondQuantity).isEmpty) {
+      errors[ListingField.secondQuantity.wire] = 'Enter its weight.';
     }
 
     if (content.openForExchange &&
@@ -191,7 +250,7 @@ abstract final class ListingValidator {
   }
 
   static String? _checkValue(FieldSpec spec, String value) {
-    final label = spec.field.label;
+    final label = spec.label;
     switch (spec.kind) {
       case FieldKind.money:
         final money = Money.tryParse(value);
@@ -203,7 +262,11 @@ abstract final class ListingValidator {
       case FieldKind.decimal:
         final number = parseScaledDecimal(value, 3);
         if (number == null) return 'Enter a number with up to 3 decimals.';
-        if (spec.field == ListingField.wastageCharges) {
+        if (spec.max case final max?) {
+          if (number > max * 1000) {
+            return '$label must be between 0 and ${max.round()}.';
+          }
+        } else if (spec.field == ListingField.wastageCharges) {
           if (number > maxWastagePercent * 1000) {
             return 'Wastage must be between 0 and $maxWastagePercent%.';
           }

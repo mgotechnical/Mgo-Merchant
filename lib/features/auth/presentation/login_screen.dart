@@ -7,13 +7,10 @@ import '../../../app/router/routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../core/errors/app_exception.dart';
-import '../../../core/models/tone.dart';
-import '../../../core/utils/formatters.dart';
-import '../../../data/mock/mock_auth_repository.dart';
+import '../../../core/utils/phone.dart';
 import '../../../shared/widgets/buttons.dart';
-import '../../../shared/widgets/chips.dart';
 import '../../../shared/widgets/headers.dart';
-import '../../../shared/widgets/sheets.dart';
+import '../../legal/presentation/legal_links.dart';
 import '../providers/session_controller.dart';
 
 /// "+91" prefixed ten digit field shared by sign-in and registration.
@@ -61,7 +58,12 @@ class LoginScreen extends ConsumerStatefulWidget {
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _phone = TextEditingController();
   String? _error;
+  String? _termsError;
+  var _accepted = false;
   var _sending = false;
+
+  /// A new business verifies its number first, then fills in the form.
+  var _registering = false;
 
   @override
   void dispose() {
@@ -69,10 +71,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     super.dispose();
   }
 
+  bool _requireTerms() {
+    if (_accepted) return true;
+    setState(
+      () => _termsError =
+          'Accept the terms and conditions to sign in or create an account.',
+    );
+    return false;
+  }
+
   Future<void> _send() async {
-    if (_sending) return;
+    if (_sending || !_requireTerms()) return;
     final phone = _phone.text;
-    if (!MockAuthRepository.isValidPhone(phone)) {
+    if (!isValidIndianMobile(phone)) {
       setState(() => _error = 'Enter a valid 10-digit mobile number.');
       return;
     }
@@ -80,6 +91,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _sending = true;
       _error = null;
     });
+    ref.read(registerIntentProvider.notifier).set(_registering);
     try {
       await ref.read(sessionProvider.notifier).requestOtp(phone);
       if (!mounted) return;
@@ -91,47 +103,47 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
-  Future<void> _pickSample() async {
-    final phone = await showHubSheet<String>(
-      context,
-      title: 'Sample accounts',
-      builder: (context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Made-up numbers for trying each account state.'),
-          for (final account in MockAuthRepository.accounts)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(Formatters.phone(account.phone)),
-              trailing: StatusBadge(account.status.label, account.status.tone),
-              onTap: () => Navigator.pop(context, account.phone),
-            ),
-          const ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text('Any other number'),
-            trailing: StatusBadge('Not registered', Tone.neutral),
-          ),
-        ],
-      ),
-    );
-    if (phone != null) {
-      setState(() {
-        _phone.text = phone;
-        _error = null;
-      });
-    }
+  void _startRegister() {
+    if (!_requireTerms()) return;
+    setState(() {
+      _registering = true;
+      _error = null;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    return PopScope(
+      // Back leaves registration for sign-in rather than closing the app.
+      canPop: !_registering,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _registering = false);
+      },
+      child: _screen(text),
+    );
+  }
+
+  Widget _screen(TextTheme text) {
     return AuthScaffold(
       title: 'Hello!',
-      subtitle: 'Sign in with your registered merchant mobile number.',
+      subtitle: _registering
+          ? 'Register your business with MGO.'
+          : 'Sign in with your registered merchant mobile number.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Sign in', style: text.headlineSmall),
+          Text(
+            _registering ? 'Register your business' : 'Sign in',
+            style: text.headlineSmall,
+          ),
+          if (_registering) ...[
+            const SizedBox(height: AppSpacing.sm),
+            const Text(
+              'First verify your mobile number. Use one that has no customer '
+              'account.',
+            ),
+          ],
           const SizedBox(height: AppSpacing.lg),
           PhoneField(
             controller: _phone,
@@ -139,29 +151,57 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             enabled: !_sending,
             onSubmitted: (_) => _send(),
           ),
-          const SizedBox(height: AppSpacing.xl),
+          const SizedBox(height: AppSpacing.lg),
+          Material(
+            type: MaterialType.transparency,
+            child: CheckboxListTile(
+              key: const ValueKey('login-accept'),
+              value: _accepted,
+              onChanged: _sending
+                  ? null
+                  : (value) => setState(() {
+                      _accepted = value ?? false;
+                      _termsError = null;
+                    }),
+              controlAffinity: ListTileControlAffinity.leading,
+              contentPadding: EdgeInsets.zero,
+              isError: _termsError != null,
+              title: Text(
+                'I accept the terms and conditions and the privacy policy.',
+                style: text.bodyMedium,
+              ),
+              subtitle: _termsError == null
+                  ? null
+                  : Text(
+                      _termsError!,
+                      style: text.bodySmall?.copyWith(color: AppColors.danger),
+                    ),
+            ),
+          ),
+          const LegalLinks(),
+          const SizedBox(height: AppSpacing.lg),
           PrimaryButton(label: 'Send code', busy: _sending, onPressed: _send),
           const SizedBox(height: AppSpacing.md),
-          Text(
-            'Sample mode. No SMS is sent.',
-            textAlign: TextAlign.center,
-            style: text.bodySmall?.copyWith(color: AppColors.inkMuted),
-          ),
+          if (_registering)
+            TextButton(
+              onPressed: _sending
+                  ? null
+                  : () => setState(() => _registering = false),
+              child: const Text('Already registered? Sign in'),
+            )
+          else ...[
+            const SizedBox(height: AppSpacing.sm),
+            const Text('New to MGO?', textAlign: TextAlign.center),
+            const SizedBox(height: AppSpacing.sm),
+            SecondaryButton(
+              label: 'Register your business',
+              icon: Icons.add_business_outlined,
+              onPressed: _sending ? null : _startRegister,
+            ),
+          ],
           TextButton(
-            onPressed: _pickSample,
-            child: const Text('Use a sample account'),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          Wrap(
-            alignment: WrapAlignment.center,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              const Text('New to MGO?'),
-              TextButton(
-                onPressed: () => context.push(Routes.register),
-                child: const Text('Become a merchant'),
-              ),
-            ],
+            onPressed: () => context.push(Routes.support),
+            child: const Text('Help and support'),
           ),
         ],
       ),

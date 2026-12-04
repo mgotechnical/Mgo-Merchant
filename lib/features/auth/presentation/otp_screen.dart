@@ -8,7 +8,8 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/utils/formatters.dart';
-import '../../../data/mock/mock_auth_repository.dart';
+import '../../../core/utils/phone.dart';
+import '../../../data/providers/repository_providers.dart';
 import '../../../shared/widgets/buttons.dart';
 import '../../../shared/widgets/headers.dart';
 import '../../../shared/widgets/otp.dart';
@@ -30,7 +31,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   var _code = '';
   String? _error;
   var _verifying = false;
-  var _wait = MockAuthRepository.resendAfter.inSeconds;
+  var _wait = otpResendAfter.inSeconds;
   Timer? _timer;
 
   @override
@@ -41,7 +42,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
 
   void _startTimer() {
     _timer?.cancel();
-    _wait = MockAuthRepository.resendAfter.inSeconds;
+    _wait = otpResendAfter.inSeconds;
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       setState(() => _wait--);
       if (_wait <= 0) timer.cancel();
@@ -94,7 +95,12 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
         _error = null;
         _startTimer();
       });
-      showMessage(context, 'New sample code ready.');
+      showMessage(
+        context,
+        ref.read(sampleSignInProvider) == null
+            ? ref.read(authRepositoryProvider).codeNotice
+            : 'New sample code ready.',
+      );
     } catch (error) {
       if (mounted) setState(() => _error = errorMessage(error));
     }
@@ -159,8 +165,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                         liveRegion: true,
                         child: Text(
                           _error ??
-                              'No SMS is sent. Use sample code '
-                                  '${MockAuthRepository.sampleCode}.',
+                              ref.watch(authRepositoryProvider).codeNotice,
                           textAlign: TextAlign.center,
                           style: _error == null
                               ? muted

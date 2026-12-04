@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/router/routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
+import '../../../core/config/app_mode.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/models/catalog_config.dart';
 import '../../../core/models/listing.dart';
@@ -15,6 +16,7 @@ import '../../../shared/widgets/headers.dart';
 import '../../../shared/widgets/sheets.dart';
 import '../../../shared/widgets/states.dart';
 import '../providers/editor_controller.dart';
+import '../providers/price_preview.dart';
 import 'editor_steps.dart';
 
 class ListingEditorScreen extends ConsumerStatefulWidget {
@@ -35,6 +37,15 @@ class _ListingEditorScreenState extends ConsumerState<ListingEditorScreen> {
 
   EditorController get _controller =>
       ref.read(editorProvider(widget.listingId).notifier);
+
+  @override
+  void initState() {
+    super.initState();
+    // Grades are listed with today's rates.
+    if (ref.read(appModeProvider) == AppMode.live) {
+      Future.microtask(() => ref.invalidate(appConfigProvider));
+    }
+  }
 
   void _close() {
     setState(() => _leaving = true);
@@ -73,7 +84,8 @@ class _ListingEditorScreenState extends ConsumerState<ListingEditorScreen> {
 
   Future<void> _save({required bool submit}) async {
     final before = ref.read(editorProvider(widget.listingId));
-    if (before.needsReview) {
+    final config = ref.read(appConfigProvider).value;
+    if (config != null && before.needsReview(config)) {
       final proceed = await confirmAction(
         context,
         title: 'Send back for review?',
@@ -140,6 +152,16 @@ class _ListingEditorScreenState extends ConsumerState<ListingEditorScreen> {
     final config = ref.watch(appConfigProvider).value;
     final title = widget.listingId == null ? 'New listing' : 'Edit listing';
 
+    final configError = ref.watch(appConfigProvider).error;
+    if (config == null && configError != null) {
+      return Scaffold(
+        appBar: HubAppBar(title: title),
+        body: ErrorState(
+          error: configError,
+          onRetry: () => ref.invalidate(appConfigProvider),
+        ),
+      );
+    }
     if (state.loading || config == null) {
       return Scaffold(
         appBar: HubAppBar(title: title),
@@ -216,12 +238,28 @@ class _ListingEditorScreenState extends ConsumerState<ListingEditorScreen> {
   Widget _bar(EditorState state, AppConfig config) {
     final saving = state.saving;
     final last = state.step == EditorStep.preview;
+    // Nothing is sent for review until its current price has been shown.
+    var priced = true;
+    if (config.serverPricing && last) {
+      final key = PriceKey.of(state.content);
+      final preview = key == null ? null : ref.watch(pricePreviewProvider(key));
+      priced = preview != null && preview.hasValue && !preview.isLoading;
+    }
+    final heavy =
+        last &&
+        goldLimitProblem(ref.watch(subscriptionProvider).value, state) != null;
+    final progress = state.uploadProgress;
+    final uploading = progress == null || progress >= 1
+        ? null
+        : 'Uploading ${(progress * 100).floor()}%';
     final rejected = state.original?.status == ListingStatus.rejected;
     return StickyActionBar(
       children: [
         if (!state.isPublished)
           SecondaryButton(
-            label: saving == SaveKind.draft ? 'Saving…' : 'Save draft',
+            label: saving == SaveKind.draft
+                ? uploading ?? 'Saving…'
+                : 'Save draft',
             onPressed: saving == null ? () => _save(submit: false) : null,
           ),
         if (!last)
@@ -236,15 +274,23 @@ class _ListingEditorScreenState extends ConsumerState<ListingEditorScreen> {
           )
         else if (state.isPublished)
           PrimaryButton(
-            label: 'Save changes',
-            busy: saving != null,
-            onPressed: state.dirty ? () => _save(submit: false) : null,
+            label: uploading ?? 'Save changes',
+            busy: saving != null && uploading == null,
+            onPressed: state.dirty && priced && !heavy && saving == null
+                ? () => _save(submit: false)
+                : null,
           )
         else
           PrimaryButton(
-            label: rejected ? 'Resubmit' : 'Submit',
-            busy: saving == SaveKind.submit,
-            onPressed: saving == null ? () => _save(submit: true) : null,
+            label: saving == SaveKind.submit && uploading != null
+                ? uploading
+                : rejected
+                ? 'Resubmit'
+                : 'Submit',
+            busy: saving == SaveKind.submit && uploading == null,
+            onPressed: saving == null && priced && !heavy
+                ? () => _save(submit: true)
+                : null,
           ),
       ],
     );

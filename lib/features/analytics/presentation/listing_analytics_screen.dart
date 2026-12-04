@@ -292,6 +292,7 @@ class _ListingAnalyticsScreenState
     SoftCard(child: TrendSection(trend: data.trend)),
     const SizedBox(height: AppSpacing.md),
     FreshnessLabel(data.asOf, zoneLabel: config.reports.zoneLabel),
+    TrackingNote(since: data.trackingSince, range: data.range),
     TextButton(
       onPressed: () => context.push(Routes.listing(widget.id)),
       child: const Text('Open listing'),

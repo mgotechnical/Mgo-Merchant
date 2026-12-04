@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../app/router/routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../core/errors/app_exception.dart';
+import '../../../core/models/account.dart';
 import '../../../core/media/photo_picker_service.dart';
 import '../../../core/models/catalog_config.dart';
 import '../../../core/models/listing.dart';
@@ -12,11 +15,13 @@ import '../../../core/models/money.dart';
 import '../../../core/models/tone.dart';
 import '../../../core/rules/listing_rules.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../data/providers/repository_providers.dart';
 import '../../../shared/widgets/cards.dart';
 import '../../../shared/widgets/chips.dart';
 import '../../../shared/widgets/jewellery.dart';
 import '../../../shared/widgets/sheets.dart';
 import '../providers/editor_controller.dart';
+import 'live_price_card.dart';
 
 const _stepPadding = EdgeInsets.all(AppSpacing.page);
 
@@ -45,11 +50,10 @@ class CategoryStep extends StatelessWidget {
           error: state.errors[ErrorKeys.metal],
           child: ChipSelector<MetalType>(
             selected: content.metal,
-            items: [for (final m in MetalType.values) ChoiceItem(m, m.label)],
-            onSelected: (metal) => controller.edit(
-              content.withMetal(metal),
-              fixed: [ErrorKeys.metal, ErrorKeys.category],
-            ),
+            items: [
+              for (final m in config.schemas.keys) ChoiceItem(m, m.label),
+            ],
+            onSelected: (metal) => controller.selectMetal(metal, config),
           ),
         ),
         FieldCard(
@@ -111,17 +115,25 @@ class SchemaField extends StatelessWidget {
 
     if (spec.kind == FieldKind.choice) {
       return FieldCard(
-        label: spec.field.label,
+        label: spec.label,
         required: spec.required,
         error: error,
         child: ChipSelector<String>(
           selected: value,
           items: [for (final o in spec.options) ChoiceItem(o.value, o.label)],
-          onSelected: (picked) => controller.setField(
-            spec.field,
+          onSelected: (picked) {
             // Optional choices can be tapped again to clear them.
-            !spec.required && picked == value ? '' : picked,
-          ),
+            final next = !spec.required && picked == value ? '' : picked;
+            controller.setField(spec.field, next);
+            if (spec.field == ListingField.gradeId) {
+              // "22K · ₹6,500/g" shows as purity "22K".
+              final grade = spec.options.firstWhere((o) => o.value == picked);
+              controller.setField(
+                ListingField.purity,
+                grade.label.split(' · ').first,
+              );
+            }
+          },
         ),
       );
     }
@@ -132,7 +144,7 @@ class SchemaField extends StatelessWidget {
         spec.kind == FieldKind.integer;
     final multiline = spec.kind == FieldKind.multiline;
     return FieldCard(
-      label: spec.field.label,
+      label: spec.label,
       required: spec.required,
       error: error,
       child: TextFormField(
@@ -167,17 +179,18 @@ class SchemaField extends StatelessWidget {
         ],
         style: Theme.of(context).textTheme.bodyLarge,
         decoration: InputDecoration(
+          // The surrounding FieldCard draws the box.
           isDense: true,
           filled: false,
           hintText: spec.hint ?? (numeric ? '0' : null),
           prefixText: spec.kind == FieldKind.money ? '₹ ' : null,
+          // Keeps the rupee sign in view, so every value starts at the edge.
+          floatingLabelBehavior: FloatingLabelBehavior.always,
           semanticCounterText: '',
-          contentPadding: const EdgeInsets.symmetric(vertical: 8),
+          contentPadding: const EdgeInsets.symmetric(vertical: 6),
           border: InputBorder.none,
           enabledBorder: InputBorder.none,
-          focusedBorder: const UnderlineInputBorder(
-            borderSide: BorderSide(color: AppColors.royal, width: 1.5),
-          ),
+          focusedBorder: InputBorder.none,
         ),
       ),
     );
@@ -216,44 +229,62 @@ class DetailsStep extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final spec in schema.details) field(spec),
-          ToggleCard(
-            title: 'Hallmarked',
-            subtitle: 'The piece carries a hallmark.',
-            value: content.hasHallmark,
-            onChanged: (on) =>
-                controller.edit(content.copyWith(hasHallmark: on)),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text('Price', style: heading),
-          const SizedBox(height: AppSpacing.md),
-          for (final spec in schema.pricing) field(spec),
-          ToggleCard(
-            title: 'Open to exchange',
-            subtitle: 'Customers may offer jewellery in part payment.',
-            value: content.openForExchange,
-            onChanged: (on) => controller.edit(
-              content.copyWith(openForExchange: on),
-              fixed: [ListingField.exchangeType.wire],
-            ),
-          ),
-          if (content.openForExchange)
-            field(
-              FieldSpec(
-                ListingField.exchangeType,
-                kind: FieldKind.choice,
-                required: true,
-                options: config.exchangeOptions,
+          FormSection(
+            title: 'Product',
+            icon: Icons.diamond_outlined,
+            children: [
+              for (final spec in schema.details) field(spec),
+              ToggleCard(
+                title: 'Hallmarked',
+                subtitle: 'The piece carries a hallmark.',
+                value: content.hasHallmark,
+                onChanged: (on) =>
+                    controller.edit(content.copyWith(hasHallmark: on)),
               ),
-            ),
-          Material(
-            type: MaterialType.transparency,
+            ],
+          ),
+          FormSection(
+            title: 'Price',
+            icon: Icons.currency_rupee_rounded,
+            children: [
+              for (final spec in schema.pricing) field(spec),
+              if (config.exchangeOptions.isNotEmpty)
+                ToggleCard(
+                  title: 'Open to exchange',
+                  subtitle: 'Customers may offer jewellery in part payment.',
+                  value: content.openForExchange,
+                  onChanged: (on) => controller.edit(
+                    content.copyWith(openForExchange: on),
+                    fixed: [ListingField.exchangeType.wire],
+                  ),
+                ),
+              if (content.openForExchange)
+                field(
+                  FieldSpec(
+                    ListingField.exchangeType,
+                    kind: FieldKind.choice,
+                    required: true,
+                    options: config.exchangeOptions,
+                  ),
+                ),
+            ],
+          ),
+          if (config.serverPricing) ...[
+            LivePriceCard(content),
+            const SizedBox(height: AppSpacing.lg),
+          ],
+          SoftCard(
+            padding: EdgeInsets.zero,
             child: ExpansionTile(
               key: ValueKey('more-$moreHasError'),
               initiallyExpanded: moreHasError,
               maintainState: true,
-              tilePadding: EdgeInsets.zero,
-              childrenPadding: EdgeInsets.zero,
+              childrenPadding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.sm,
+                AppSpacing.lg,
+                AppSpacing.xs,
+              ),
               shape: const Border(),
               collapsedShape: const Border(),
               title: Text('More details (optional)', style: heading),
@@ -587,7 +618,18 @@ class _SourceButton extends StatelessWidget {
   );
 }
 
-class PreviewStep extends StatelessWidget {
+/// Why the plan's gold limit stops this save, or null. A listing that is
+/// already showing is only checked when its gold weight changes.
+String? goldLimitProblem(Subscription? subscription, EditorState state) {
+  if (subscription == null || !subscription.active) return null;
+  if (state.isPublished &&
+      state.content.goldMilligrams == state.original?.content.goldMilligrams) {
+    return null;
+  }
+  return PublishContext.goldBlocker(subscription, state.content);
+}
+
+class PreviewStep extends ConsumerWidget {
   const PreviewStep({
     super.key,
     required this.state,
@@ -600,8 +642,10 @@ class PreviewStep extends StatelessWidget {
   final AppConfig config;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final content = state.content;
+    final subscription = ref.watch(subscriptionProvider).value;
+    final hasLocation = ref.watch(profileProvider).value?.hasLocation ?? true;
     final text = Theme.of(context).textTheme;
     final problems = ListingValidator.validate(
       content,
@@ -638,7 +682,38 @@ class PreviewStep extends StatelessWidget {
             ),
           const SizedBox(height: AppSpacing.md),
         ],
-        if (state.needsReview) ...[
+        if (goldLimitProblem(subscription, state) case final heavy?) ...[
+          NoticeCard(
+            tone: Tone.pending,
+            title: 'Above your plan’s gold limit',
+            message: state.isPublished
+                ? '$heavy Upgrade to save this weight.'
+                : '$heavy Save it as a draft, or upgrade to submit it.',
+            action: 'View plans',
+            onAction: () => context.push(Routes.subscription),
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ] else if (subscription?.active == false && !state.isPublished) ...[
+          NoticeCard(
+            tone: Tone.pending,
+            title: 'You need a plan to submit',
+            message: 'You can save this as a draft for now.',
+            action: 'View plans',
+            onAction: () => context.push(Routes.subscription),
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
+        if (config.serverPricing && !hasLocation) ...[
+          NoticeCard(
+            tone: Tone.pending,
+            title: 'Set your shop location',
+            message: 'Listings need it before they can be submitted.',
+            action: 'Open profile',
+            onAction: () => context.push(Routes.editProfile),
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
+        if (state.needsReview(config)) ...[
           const NoticeCard(
             tone: Tone.pending,
             title: 'This change needs a new review',
@@ -648,19 +723,13 @@ class PreviewStep extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.md),
         ],
+        // As a customer meets it: the picture, the name, the price, the facts.
         SoftCard(
           padding: EdgeInsets.zero,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              AspectRatio(
-                aspectRatio: 1.15,
-                child: ListingImage(
-                  content.images.isEmpty ? null : content.images.first,
-                  radius: 0,
-                  semanticLabel: 'Cover photo',
-                ),
-              ),
+              _PreviewPhotos(content.images),
               Padding(
                 padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Column(
@@ -680,32 +749,109 @@ class PreviewStep extends StatelessWidget {
                         color: AppColors.inkMuted,
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      Formatters.money(price),
-                      style: text.headlineSmall?.copyWith(
-                        color: AppColors.goldInk,
+                    if (!config.serverPricing) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        Formatters.money(price),
+                        style: text.headlineSmall?.copyWith(
+                          color: AppColors.goldInk,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(content.value(ListingField.productDescription)),
-                    const Divider(height: AppSpacing.xl),
-                    KeyValueRow(
-                      'Purity',
-                      content.value(ListingField.purity).isEmpty
-                          ? '—'
-                          : content.value(ListingField.purity),
-                    ),
-                    KeyValueRow('Weight', weight.isEmpty ? '—' : '$weight g'),
-                    KeyValueRow('Hallmark', content.hasHallmark ? 'Yes' : 'No'),
-                    KeyValueRow('Photos', '${content.images.length}'),
+                    ],
                   ],
                 ),
               ),
             ],
           ),
         ),
+        const SizedBox(height: AppSpacing.md),
+        if (config.serverPricing) ...[
+          LivePriceCard(content),
+          const SizedBox(height: AppSpacing.md),
+        ],
+        SoftCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Details', style: text.titleMedium),
+              if (content.value(ListingField.productDescription).isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.sm),
+                  child: Text(content.value(ListingField.productDescription)),
+                ),
+              const Divider(height: AppSpacing.xl),
+              KeyValueRow(
+                'Purity',
+                content.value(ListingField.purity).isEmpty
+                    ? '—'
+                    : content.value(ListingField.purity),
+              ),
+              KeyValueRow(
+                'Weight',
+                weight.isEmpty ? '—' : '$weight ${content.weightUnit}',
+              ),
+              KeyValueRow('Hallmark', content.hasHallmark ? 'Yes' : 'No'),
+              KeyValueRow('Photos', '${content.images.length}'),
+            ],
+          ),
+        ),
       ],
     );
   }
+}
+
+/// The photos in their listing shape, framed so a picture is never mistaken for
+/// part of the screen.
+class _PreviewPhotos extends StatelessWidget {
+  const _PreviewPhotos(this.images);
+
+  final List<ImageRef> images;
+
+  Widget _framed(ImageRef? image, double height, String label) => Container(
+    height: height,
+    foregroundDecoration: BoxDecoration(
+      border: Border.all(color: AppColors.hairline),
+      borderRadius: BorderRadius.circular(height > 100 ? 16 : 10),
+    ),
+    child: AspectRatio(
+      aspectRatio: 3 / 4,
+      child: ListingImage(
+        image,
+        radius: height > 100 ? 16 : 10,
+        semanticLabel: label,
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: AppColors.fieldFill,
+    child: Padding(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Column(
+        children: [
+          _framed(images.firstOrNull, 280, 'Cover photo'),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            images.isEmpty ? 'No photo yet' : 'Cover photo',
+            style: Theme.of(
+              context,
+            ).textTheme.labelMedium?.copyWith(color: AppColors.inkMuted),
+          ),
+          if (images.length > 1) ...[
+            const SizedBox(height: AppSpacing.md),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                for (final (index, image) in images.indexed.skip(1))
+                  _framed(image, 72, 'Photo ${index + 1}'),
+              ],
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
 }

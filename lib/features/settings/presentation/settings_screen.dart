@@ -40,7 +40,7 @@ class SettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final preferences = ref.watch(notificationPreferencesProvider);
-    final scenario = ref.watch(scenarioProvider);
+    final live = ref.watch(appModeProvider) == AppMode.live;
     final phone = ref.watch(sessionProvider).session?.phone;
     final muted = Theme.of(
       context,
@@ -51,20 +51,29 @@ class SettingsScreen extends ConsumerWidget {
         padding: const EdgeInsets.all(AppSpacing.page),
         children: [
           const SectionHeader('Notification preferences'),
-          for (final entry in preferences.entries)
-            ToggleCard(
-              title: entry.key,
-              subtitle: entry.value ? 'On' : 'Off',
-              value: entry.value,
-              onChanged: (on) => ref
-                  .read(notificationPreferencesProvider.notifier)
-                  .set(entry.key, on),
+          if (live)
+            const SoftCard(
+              child: Text(
+                'Allow or block notifications for MGO Merchant in your phone '
+                'settings. Your inbox in the app always shows everything.',
+              ),
+            )
+          else ...[
+            for (final entry in preferences.entries)
+              ToggleCard(
+                title: entry.key,
+                subtitle: entry.value ? 'On' : 'Off',
+                value: entry.value,
+                onChanged: (on) => ref
+                    .read(notificationPreferencesProvider.notifier)
+                    .set(entry.key, on),
+              ),
+            Text(
+              'Remembered until the app closes. Push notifications are not '
+              'connected yet.',
+              style: muted,
             ),
-          Text(
-            'Remembered until the app closes. Push notifications are not '
-            'connected yet.',
-            style: muted,
-          ),
+          ],
           const SectionHeader('Security'),
           SoftCard(
             child: Column(
@@ -91,7 +100,60 @@ class SettingsScreen extends ConsumerWidget {
               onTap: () => context.push(Routes.support),
             ),
           ),
-          if (isSampleMode) ...[
+          const SectionHeader('Privacy and safety'),
+          SoftCard(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              leading: const Icon(Icons.block_rounded),
+              title: const Text('Blocked customers'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => context.push(Routes.blockedCustomers),
+            ),
+          ),
+          const SectionHeader('Legal'),
+          SoftCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (final (icon, label, route) in const [
+                  (
+                    Icons.privacy_tip_outlined,
+                    'Privacy policy',
+                    Routes.privacy,
+                  ),
+                  (
+                    Icons.description_outlined,
+                    'Terms and conditions',
+                    Routes.terms,
+                  ),
+                ])
+                  ListTile(
+                    leading: Icon(icon),
+                    title: Text(label),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push(route),
+                  ),
+              ],
+            ),
+          ),
+          const SectionHeader('Account'),
+          SoftCard(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              leading: const Icon(
+                Icons.delete_forever_outlined,
+                color: AppColors.danger,
+              ),
+              title: const Text(
+                'Delete account',
+                style: TextStyle(color: AppColors.danger),
+              ),
+              subtitle: const Text('Permanently removes your merchant account'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => context.push(Routes.deleteAccount),
+            ),
+          ),
+          if (!live) ...[
             const SectionHeader('Sample data scenarios'),
             Text(
               'For reviewing screen states. Switching between some scenarios '
@@ -102,7 +164,7 @@ class SettingsScreen extends ConsumerWidget {
             SoftCard(
               padding: EdgeInsets.zero,
               child: RadioGroup<SampleScenario>(
-                groupValue: scenario,
+                groupValue: ref.watch(scenarioProvider),
                 onChanged: (picked) {
                   if (picked == null) return;
                   ref.read(scenarioProvider.notifier).select(picked);
@@ -124,7 +186,7 @@ class SettingsScreen extends ConsumerWidget {
           ],
           const SizedBox(height: AppSpacing.xl),
           Text(
-            'MGO Merchant 1.0.0 (sample build)',
+            live ? 'MGO Merchant 1.0.0' : 'MGO Merchant 1.0.0 (sample build)',
             textAlign: TextAlign.center,
             style: muted,
           ),
