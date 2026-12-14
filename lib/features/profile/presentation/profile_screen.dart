@@ -9,6 +9,7 @@ import '../../../core/models/listing.dart';
 import '../../../core/models/merchant.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../data/providers/repository_providers.dart';
+import '../../../shared/widgets/app_version_label.dart';
 import '../../../shared/widgets/cards.dart';
 import '../../../shared/widgets/chips.dart';
 import '../../../shared/widgets/headers.dart';
@@ -145,6 +146,8 @@ class ProfileScreen extends ConsumerWidget {
                 ],
               ),
             ),
+            const SizedBox(height: AppSpacing.lg),
+            const AppVersionLabel(),
           ],
         ),
       ),

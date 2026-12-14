@@ -30,7 +30,7 @@ Each of these causes a rejection or a broken build if skipped.
    `/merchant/delete-account.html`.
 2. **Support contact:** in the admin panel's site settings, enter the support
    phone and email. Without them Help shows no way to reach MGO.
-3. **Firebase for iOS:** the Apple identifier is `com.ios.merchant`.
+3. **Firebase for iOS:** the Apple identifier is `com.mygoldonline.merchant`.
    `GoogleService-Info.plist` is on the Runner target and its URL scheme is in
    `Info.plist`. Still upload an APNs key and add the Push Notifications capability.
 4. **Demo account for App Review (2.1).** Reviewers cannot receive your SMS or

@@ -1,0 +1,42 @@
+SCREEN RECORDING
+[LINK OR "Attached"] - recorded on [IPHONE MODEL], iOS [VERSION].
+
+SIGN-IN FOR REVIEW
+Mobile number: [TEST NUMBER] (enter 10 digits; +91 is preset)
+Code: [TEST CODE] (fixed test code, no SMS is sent)
+This account is already approved and has sample data.
+
+1. PURPOSE AND AUDIENCE
+MGO Merchant is a business app for jewellery shops in India that sell through My Gold Online (MGO). It is not for consumers. It gives a shop one place to publish its jewellery to MGO customers, receive their enquiries, keep a customer book with follow-ups, and see how listings perform.
+
+2. HOW TO USE THE MAIN FEATURES
+- Sign in: tick the terms box, enter the number, tap Send code, enter the code.
+- Home: overview of the shop.
+- Listings: view items and add one with photos, weight and charges. MGO reviews listings before customers see them.
+- Reports: listing views and contacts.
+- Customers: enquiries and the customer book.
+- Profile: business details, Store QR, Promotions, Subscription, Settings, Help and support.
+- New businesses: "Register your business" on the sign-in screen (details, shop address, documents). MGO staff verify and approve each merchant.
+- Account deletion: Profile > Settings > Delete account. Before approval: "Delete my registration" on the account status screen.
+
+User content: listings are reviewed by MGO. On a customer enquiry the merchant can use "Report this enquiry" or "Block this customer". Blocked customers are listed in Settings.
+
+Paid features: Profile > Subscription. On iPhone, plans are sold only through Apple in-app purchase, with Restore purchases, renewal terms and links to the privacy policy and terms.
+
+3. EXTERNAL SERVICES
+- Our own server (api.mygoldonline.tech): accounts, listings, enquiries, reports
+- Google Firebase Authentication: phone number verification
+- Firebase Cloud Messaging: notifications
+- Google Places: shop address suggestions
+- Cloudinary: storage of photos and documents
+- Apple In-App Purchase: plan payments
+No AI services, advertising or tracking SDKs are used.
+
+4. REGIONAL DIFFERENCES
+The app is for businesses in India and sign-in needs an Indian (+91) mobile number. Features and content are the same wherever it is opened.
+
+5. REGULATED INDUSTRY AND THIRD-PARTY MATERIAL
+The app does not trade gold or other metals, hold money, lend or offer investments. It lists physical jewellery from shops that MGO verifies. Listing photos and text are supplied by the merchants, whose terms require them to have the right to use them. The MGO name and artwork are our own.
+
+CAMERA, PHOTOS, LOCATION
+Camera and photos are used for listing, logo and document images. Location is used only when the merchant chooses to set the shop location.

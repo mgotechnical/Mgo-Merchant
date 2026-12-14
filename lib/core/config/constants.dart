@@ -7,7 +7,7 @@
 /// Live mode only; includes `/api/v1`. It never defaults to a production server.
 const apiBaseUrl = String.fromEnvironment(
   'API_BASE_URL',
-  defaultValue: 'https://api-testing.mygoldonline.tech/api/v1',
+  defaultValue: 'https://api.mygoldonline.tech/api/v1',
 );
 
 /// "host:port" of a local Firebase Auth emulator. Empty uses the real project.

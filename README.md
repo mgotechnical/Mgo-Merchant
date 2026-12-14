@@ -100,10 +100,10 @@ On an Android emulator use `10.0.2.2` instead of `127.0.0.1`.
 ### With the real Firebase project
 
 1. Android is `com.mgo.merchant` and its `google-services.json` is in
-   `android/app/`. iOS is `com.ios.merchant` (Apple identifier "MGO Merchant").
+   `android/app/`. iOS is `com.mygoldonline.merchant` (Apple identifier "MGO Merchant").
    `GoogleService-Info.plist` is in `ios/Runner/` and on the Runner target.
 2. iOS phone sign-in uses the encoded app id
-   `app-1-892491148110-ios-33d4856f3fa50c0f19cc1f` in `CFBundleURLSchemes`.
+   `app-1-892491148110-ios-8c598356bdccfb7219cc1f` in `CFBundleURLSchemes`.
    **Without it the app closes when the merchant asks for a code.** Upload an Apple push key to Firebase. Add the Push Notifications and
    Background Modes capabilities in Xcode.
 3. Android needs the signing key's SHA-1 and SHA-256 added in Firebase.

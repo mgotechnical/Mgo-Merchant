@@ -30,7 +30,7 @@ Future<void> setUpFirebase() async {
           : '1:000000000000:android:0000000000000000000000',
       messagingSenderId: '000000000000',
       projectId: firebaseProjectId,
-      iosBundleId: ios ? 'com.ios.merchant' : null,
+      iosBundleId: ios ? 'com.mygoldonline.merchant' : null,
     ),
   );
   final separator = firebaseEmulator.lastIndexOf(':');

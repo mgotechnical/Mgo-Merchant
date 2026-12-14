@@ -1,4 +1,10 @@
+#include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"
 #include "Generated.xcconfig"
+
+// Xcode Run is a debug build, which otherwise stays on sample data.
+// These are base64 dart-defines: APP_MODE=live and the production API.
+// Release builds are live without this file. Do not set FIREBASE_EMULATOR here.
+DART_DEFINES=QVBQX01PREU9bGl2ZQ==,QVBJX0JBU0VfVVJMPWh0dHBzOi8vYXBpLm15Z29sZG9ubGluZS50ZWNoL2FwaS92MQ==
 
 // Xcode 27's lipo rejects Flutter 3.44's two-architecture framework check, so
 // simulator builds are Apple silicon only. Remove after upgrading Flutter.

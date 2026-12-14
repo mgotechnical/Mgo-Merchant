@@ -4,7 +4,7 @@
 /// The customer app uses a different Android app id (`con.mygoldonline.app`) in
 /// this same project, so those two ids must not be swapped.
 ///
-/// iOS values match `ios/Runner/GoogleService-Info.plist` for `com.ios.merchant`.
+/// iOS values match `ios/Runner/GoogleService-Info.plist` for `com.mygoldonline.merchant`.
 /// Android stays `com.mgo.merchant`.
 library;
 
@@ -23,7 +23,7 @@ class DefaultFirebaseOptions {
       throw UnsupportedError(
         'Firebase is not configured for this platform. '
         'Android uses project mygoldonline. iOS uses '
-        'GoogleService-Info.plist for com.ios.merchant.',
+        'GoogleService-Info.plist for com.mygoldonline.merchant.',
       );
     }
     return options;
@@ -51,14 +51,14 @@ class DefaultFirebaseOptions {
     storageBucket: 'mygoldonline.firebasestorage.app',
   );
 
-  /// Matches the Apple identifier `com.ios.merchant` and
+  /// Matches the Apple identifier `com.mygoldonline.merchant` and
   /// ios/Runner/GoogleService-Info.plist.
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyD06HZm20L3fLquL-f4sJlupBpf4bjYJYM',
-    appId: '1:892491148110:ios:33d4856f3fa50c0f19cc1f',
+    appId: '1:892491148110:ios:8c598356bdccfb7219cc1f',
     messagingSenderId: '892491148110',
     projectId: 'mygoldonline',
     storageBucket: 'mygoldonline.firebasestorage.app',
-    iosBundleId: 'com.ios.merchant',
+    iosBundleId: 'com.mygoldonline.merchant',
   );
 }
