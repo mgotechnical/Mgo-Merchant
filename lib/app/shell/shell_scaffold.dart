@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/config/store_rules.dart';
 import '../../data/providers/repository_providers.dart';
 import '../../features/promotions/providers/promotion_controller.dart';
 import '../../features/subscription/providers/billing_controller.dart';
@@ -28,9 +29,12 @@ class _ShellScaffoldState extends ConsumerState<ShellScaffold> {
     super.initState();
     Future.microtask(() {
       if (!mounted) return;
-      // Both listen before the store sends what it still holds.
-      ref.read(promotionControllerProvider);
-      ref.read(billingControllerProvider.notifier).start();
+      // Both listen before the store sends what it still holds. The iPhone
+      // app sells nothing, so it never asks the store.
+      if (!StoreRules.promotionsRemoved) {
+        ref.read(promotionControllerProvider);
+        ref.read(billingControllerProvider.notifier).start();
+      }
       ref
           .read(pushServiceProvider)
           .start(

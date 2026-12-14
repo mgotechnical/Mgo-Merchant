@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/store_rules.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/models/tone.dart';
@@ -117,7 +118,8 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
                         ),
                       ),
                     ],
-                    if (active) const _SubscriptionWarning(),
+                    if (active && !StoreRules.subscriptionsRemoved)
+                      const _SubscriptionWarning(),
                     const SizedBox(height: AppSpacing.xl),
                     if (_error != null) ...[
                       NoticeCard(tone: Tone.danger, title: _error!),

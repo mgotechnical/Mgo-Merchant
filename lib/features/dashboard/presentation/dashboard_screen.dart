@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/config/store_rules.dart';
 import '../../../app/router/routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
@@ -92,7 +93,7 @@ class DashboardScreen extends ConsumerWidget {
                     if (!firstUse) ...[
                       const SizedBox(height: AppSpacing.xl),
                       const _Promo(),
-                      const _Promote(),
+                      if (!StoreRules.promotionsRemoved) const _Promote(),
                       const SectionHeader('Your listings'),
                       AsyncView(
                         value: counts,
@@ -278,8 +279,10 @@ class _Notices extends ConsumerWidget {
               ? 'You have no active plan'
               : 'Your ${plan.plan.name} plan has expired',
           message: 'You can save drafts. Publishing needs a plan.',
-          action: 'View plan',
-          onAction: () => context.push(Routes.subscription),
+          action: StoreRules.subscriptionsRemoved ? null : 'View plan',
+          onAction: StoreRules.subscriptionsRemoved
+              ? null
+              : () => context.push(Routes.subscription),
         ),
     ];
     return Column(
@@ -473,7 +476,8 @@ class _QuickActions extends StatelessWidget {
         () => context.push(Routes.newCustomer),
       ),
       ('transactions', 'Reports', () => context.go(Routes.reports)),
-      ('passport', 'My plan', () => context.push(Routes.subscription)),
+      if (!StoreRules.subscriptionsRemoved)
+        ('passport', 'My plan', () => context.push(Routes.subscription)),
     ];
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,

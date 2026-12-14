@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/config/store_rules.dart';
 import '../../../app/router/routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
@@ -22,7 +23,7 @@ class NotificationPreferences extends Notifier<Map<String, bool>> {
   Map<String, bool> build() => {
     'New enquiries': true,
     'Listing review results': true,
-    'Plan and renewal': true,
+    if (!StoreRules.subscriptionsRemoved) 'Plan and renewal': true,
     'Performance highlights': false,
   };
 

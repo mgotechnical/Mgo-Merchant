@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/config/store_rules.dart';
 import '../../../app/router/routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
@@ -34,7 +35,7 @@ Future<void> confirmSignOut(BuildContext context, WidgetRef ref) async {
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
-  static const _menu = [
+  static List<(IconData, Color, String, String)> get _menu => [
     (
       Icons.edit_outlined,
       Color(0xFF0F4B3A),
@@ -54,12 +55,13 @@ class ProfileScreen extends ConsumerWidget {
       'Identity verification',
       Routes.kyc,
     ),
-    (
-      Icons.workspace_premium_outlined,
-      Color(0xFF9A7B1A),
-      'Subscription',
-      Routes.subscription,
-    ),
+    if (!StoreRules.subscriptionsRemoved)
+      (
+        Icons.workspace_premium_outlined,
+        Color(0xFF9A7B1A),
+        'Subscription',
+        Routes.subscription,
+      ),
     (
       Icons.notifications_none_rounded,
       Color(0xFF24558F),
@@ -91,7 +93,9 @@ class ProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(profileProvider);
     final data = profile.hasError ? null : profile.value;
-    final selling = ref.watch(appConfigProvider).value?.promotions ?? false;
+    final selling =
+        !StoreRules.promotionsRemoved &&
+        (ref.watch(appConfigProvider).value?.promotions ?? false);
     final menu = [
       for (final item in _menu)
         if (selling || item.$4 != Routes.promotions) item,

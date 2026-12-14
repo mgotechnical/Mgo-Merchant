@@ -1,3 +1,4 @@
+import '../../core/config/store_rules.dart';
 import '../../app/router/routes.dart';
 import '../../core/models/account.dart';
 import 'json.dart';
@@ -49,10 +50,17 @@ import 'json.dart';
       final campaign = str(data['campaignId']);
       return (
         NotificationType.general,
-        campaign.isEmpty ? Routes.promotions : Routes.promotion(campaign),
+        StoreRules.promotionsRemoved
+            ? null
+            : campaign.isEmpty
+            ? Routes.promotions
+            : Routes.promotion(campaign),
       );
     case final type when type.contains('SUBSCRIPTION'):
-      return (NotificationType.subscription, Routes.subscription);
+      return (
+          NotificationType.subscription,
+          StoreRules.subscriptionsRemoved ? null : Routes.subscription,
+        );
     default:
       return (NotificationType.general, null);
   }

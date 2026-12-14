@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/config/store_rules.dart';
 import '../../../app/router/routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
@@ -686,11 +687,17 @@ class PreviewStep extends ConsumerWidget {
           NoticeCard(
             tone: Tone.pending,
             title: 'Above your plan’s gold limit',
-            message: state.isPublished
-                ? '$heavy Upgrade to save this weight.'
-                : '$heavy Save it as a draft, or upgrade to submit it.',
-            action: 'View plans',
-            onAction: () => context.push(Routes.subscription),
+            message: StoreRules.subscriptionsRemoved
+                ? (state.isPublished
+                      ? heavy
+                      : '$heavy You can save it as a draft.')
+                : (state.isPublished
+                      ? '$heavy Upgrade to save this weight.'
+                      : '$heavy Save it as a draft, or upgrade to submit it.'),
+            action: StoreRules.subscriptionsRemoved ? null : 'View plans',
+            onAction: StoreRules.subscriptionsRemoved
+                ? null
+                : () => context.push(Routes.subscription),
           ),
           const SizedBox(height: AppSpacing.md),
         ] else if (subscription?.active == false && !state.isPublished) ...[
@@ -698,8 +705,10 @@ class PreviewStep extends ConsumerWidget {
             tone: Tone.pending,
             title: 'You need a plan to submit',
             message: 'You can save this as a draft for now.',
-            action: 'View plans',
-            onAction: () => context.push(Routes.subscription),
+            action: StoreRules.subscriptionsRemoved ? null : 'View plans',
+            onAction: StoreRules.subscriptionsRemoved
+                ? null
+                : () => context.push(Routes.subscription),
           ),
           const SizedBox(height: AppSpacing.md),
         ],

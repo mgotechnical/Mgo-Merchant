@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/config/store_rules.dart';
 import '../../features/account/presentation/delete_account_screen.dart';
 import '../../features/auth/presentation/account_status_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
@@ -120,20 +121,24 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       route(Routes.notifications, (_) => const NotificationsScreen()),
       route(Routes.editProfile, (_) => const ProfileEditScreen()),
-      route(Routes.subscription, (_) => const SubscriptionScreen()),
+      // Not part of the iPhone app; nothing there leads here.
+      if (!StoreRules.subscriptionsRemoved)
+        route(Routes.subscription, (_) => const SubscriptionScreen()),
       route(Routes.kyc, (_) => const KycScreen()),
       route(Routes.storeQr, (_) => const StoreQrScreen()),
-      route(Routes.promotions, (_) => const PromotionsScreen()),
-      // Before the id route, which would otherwise take "new" for an id.
-      route(Routes.newPromotion, (_) => const PromotionFormScreen()),
-      route(
-        '/profile/promotions/:id',
-        (s) => PromotionDetailScreen(id: s.pathParameters['id']!),
-      ),
-      route(
-        '/profile/promotions/:id/edit',
-        (s) => PromotionFormScreen(id: s.pathParameters['id']),
-      ),
+      if (!StoreRules.promotionsRemoved) ...[
+        route(Routes.promotions, (_) => const PromotionsScreen()),
+        // Before the id route, which would otherwise take "new" for an id.
+        route(Routes.newPromotion, (_) => const PromotionFormScreen()),
+        route(
+          '/profile/promotions/:id',
+          (s) => PromotionDetailScreen(id: s.pathParameters['id']!),
+        ),
+        route(
+          '/profile/promotions/:id/edit',
+          (s) => PromotionFormScreen(id: s.pathParameters['id']),
+        ),
+      ],
       route(Routes.settings, (_) => const SettingsScreen()),
       route(Routes.blockedCustomers, (_) => const BlockedCustomersScreen()),
       route(

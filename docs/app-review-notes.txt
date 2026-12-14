@@ -15,13 +15,13 @@ MGO Merchant is a business app for jewellery shops in India that sell through My
 - Listings: view items and add one with photos, weight and charges. MGO reviews listings before customers see them.
 - Reports: listing views and contacts.
 - Customers: enquiries and the customer book.
-- Profile: business details, Store QR, Promotions, Subscription, Settings, Help and support.
+- Profile: business details, Store QR, Settings, Help and support.
 - New businesses: "Register your business" on the sign-in screen (details, shop address, documents). MGO staff verify and approve each merchant.
 - Account deletion: Profile > Settings > Delete account. Before approval: "Delete my registration" on the account status screen.
 
 User content: listings are reviewed by MGO. On a customer enquiry the merchant can use "Report this enquiry" or "Block this customer". Blocked customers are listed in Settings.
 
-Paid features: Profile > Subscription. On iPhone, plans are sold only through Apple in-app purchase, with Restore purchases, renewal terms and links to the privacy policy and terms.
+Subscriptions: the iPhone app has no subscription or plan screen and sells no subscriptions. It takes no payments of any kind.
 
 3. EXTERNAL SERVICES
 - Our own server (api.mygoldonline.tech): accounts, listings, enquiries, reports
@@ -29,7 +29,6 @@ Paid features: Profile > Subscription. On iPhone, plans are sold only through Ap
 - Firebase Cloud Messaging: notifications
 - Google Places: shop address suggestions
 - Cloudinary: storage of photos and documents
-- Apple In-App Purchase: plan payments
 No AI services, advertising or tracking SDKs are used.
 
 4. REGIONAL DIFFERENCES
