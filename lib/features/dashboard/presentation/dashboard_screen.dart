@@ -21,6 +21,7 @@ import '../../../shared/widgets/cards.dart';
 import '../../../shared/widgets/effects.dart';
 import '../../../shared/widgets/chips.dart';
 import '../../../shared/widgets/headers.dart';
+import '../../../shared/widgets/jewellery.dart';
 import '../../../shared/widgets/listing_widgets.dart';
 import '../../../shared/widgets/metrics.dart';
 import '../../../shared/widgets/sheets.dart';
@@ -193,7 +194,15 @@ class _Header extends ConsumerWidget {
               child: InkWell(
                 customBorder: const CircleBorder(),
                 onTap: () => context.go(Routes.profile),
-                child: InitialsAvatar(profile?.ownerName ?? 'MGO', radius: 26),
+                child: profile?.logo == null
+                    ? InitialsAvatar(profile?.ownerName ?? 'MGO', radius: 26)
+                    : ListingImage(
+                        profile!.logo,
+                        width: 52,
+                        height: 52,
+                        radius: 26,
+                        semanticLabel: 'Business logo',
+                      ),
               ),
             ),
             const SizedBox(width: AppSpacing.md),

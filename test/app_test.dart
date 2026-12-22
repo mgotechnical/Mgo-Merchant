@@ -642,6 +642,9 @@ void main() {
     for (final (name, size, scale) in [
       ('a small phone', const Size(320, 640), 1.0),
       ('large text', const Size(360, 740), 2.0),
+      ('an iPad upright', const Size(820, 1180), 1.0),
+      ('an iPad sideways', const Size(1180, 820), 1.0),
+      ('a large iPad', const Size(1032, 1376), 1.0),
     ]) {
       testWidgets('nothing overflows on $name', (tester) async {
         usePhone(tester, size: size);

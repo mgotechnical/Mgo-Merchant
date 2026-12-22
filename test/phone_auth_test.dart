@@ -137,7 +137,7 @@ void main() {
   test('the server verifies the number while MSG91 is chosen', () async {
     firebase.verified = const VerifiedPhone('9000000009', 'old');
     await auth.sendCode(phone);
-    expect(auth.codeNotice, 'We sent a 6-digit code by SMS.');
+    expect(auth.codeNotice, 'We sent a 6-digit code to your number.');
 
     final verified = await auth.confirm(phone, '482913');
 
@@ -146,6 +146,15 @@ void main() {
     // The earlier number is no longer verified.
     expect(firebase.verified, isNull);
     expect((await auth.current())!.phone, phone);
+  });
+
+  test('the server also sends the code while WhatsApp is chosen', () async {
+    server.provider = 'WHATSAPP';
+    await auth.sendCode(phone);
+    expect(firebase.sent, isEmpty);
+    expect(auth.codeNotice, 'We sent a 6-digit code to your number.');
+    final verified = await auth.confirm(phone, '482913');
+    expect(verified.idToken, 'proof-1');
   });
 
   test('a switch is followed at the next code', () async {

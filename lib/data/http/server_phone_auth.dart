@@ -84,7 +84,7 @@ class ServerPhoneAuth implements PhoneAuth {
   final DateTime Function() _now;
 
   @override
-  String get codeNotice => 'We sent a 6-digit code by SMS.';
+  String get codeNotice => 'We sent a 6-digit code to your number.';
 
   @override
   Future<void> sendCode(String phone) async {
@@ -140,7 +140,7 @@ class ServerPhoneAuth implements PhoneAuth {
 
 /// Verifies numbers the way MGO's administrator has chosen, which is asked each
 /// time a code is requested. A merchant account is only ever opened with a code
-/// texted to its number: through MSG91 when that is chosen, otherwise through
+/// texted to its number: through MSG91 or WhatsApp when chosen, otherwise through
 /// Firebase, so the default OTP offered to customers never applies here.
 class SwitchingPhoneAuth implements PhoneAuth {
   SwitchingPhoneAuth(this.api, {required this.firebase, required this.server});
@@ -159,7 +159,8 @@ class SwitchingPhoneAuth implements PhoneAuth {
   Future<void> sendCode(String phone) async {
     final settings = asMap(await api.get('/site-settings/public'));
     final provider = (settings['auth'] as Map?)?['otpProvider'];
-    final sender = provider == 'MSG91' ? server : firebase;
+    final sender =
+        provider == 'MSG91' || provider == 'WHATSAPP' ? server : firebase;
     await sender.sendCode(phone);
     _sender = sender;
   }
