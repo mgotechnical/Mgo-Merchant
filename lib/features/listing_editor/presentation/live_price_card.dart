@@ -65,11 +65,20 @@ class LivePriceCard extends ConsumerWidget {
           const SizedBox(height: AppSpacing.sm),
           for (final rate in price.rates)
             Text(
-              '${rate.gradeName} rate ${Formatters.money(rate.rate)}/'
-              '${rate.perCarat ? 'ct' : 'g'} · ${Formatters.day(rate.date)}',
+              rate.custom
+                  ? '${rate.gradeName} · your rate ${Formatters.money(rate.rate)}/'
+                        '${rate.perCarat ? 'ct' : 'g'}'
+                  : '${rate.gradeName} rate ${Formatters.money(rate.rate)}/'
+                        '${rate.perCarat ? 'ct' : 'g'} · ${Formatters.day(rate.date)}',
               style: muted,
             ),
-          Text('The price follows MGO’s rates each day.', style: muted),
+          Text(
+            price.rates.any((r) => r.custom)
+                ? 'Your own rate is used where you set one. Change it in '
+                      'Profile → My metal rates.'
+                : 'The price follows MGO’s rates each day.',
+            style: muted,
+          ),
         ],
       ),
     );

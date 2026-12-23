@@ -201,6 +201,7 @@ class HttpListingRepository implements ListingRepository {
             rate: money(rate['sellingRate']),
             perCarat: rate['rateUnit'] == 'PER_CARAT',
             date: day(rate['rateDate']),
+            custom: rate['isCustomRate'] == true,
           ),
       ],
     );

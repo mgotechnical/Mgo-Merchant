@@ -4,12 +4,15 @@ import '../../core/billing/device_plan_store.dart';
 import '../../core/billing/plan_store.dart';
 import '../../core/config/app_mode.dart';
 import '../../core/config/constants.dart';
+import '../../core/config/desktop.dart';
 import '../../core/models/account.dart';
 import '../../core/models/catalog_config.dart';
 import '../../core/models/merchant.dart';
 import '../../core/push/push_service.dart';
 import '../../core/utils/clock.dart';
 import '../http/api_client.dart';
+import '../http/browser_sign_in.dart';
+import '../http/unavailable_phone_auth.dart';
 import '../http/http_account_repositories.dart';
 import '../http/http_address_repository.dart';
 import '../http/http_analytics_repository.dart';
@@ -20,6 +23,7 @@ import '../http/http_crm_repositories.dart';
 import '../http/http_kyc_repository.dart';
 import '../http/http_listing_repository.dart';
 import '../http/http_merchant_repository.dart';
+import '../http/http_metal_rate_repository.dart';
 import '../http/http_promotion_repository.dart';
 import '../http/phone_auth.dart';
 import '../http/server_phone_auth.dart';
@@ -27,6 +31,7 @@ import '../http/token_store.dart';
 import '../mock/mock_address_repository.dart';
 import '../mock/mock_auth_repository.dart';
 import '../mock/mock_billing.dart';
+import '../mock/mock_metal_rate_repository.dart';
 import '../mock/mock_promotions.dart';
 import '../mock/mock_repositories.dart';
 import '../mock/mock_store.dart';
@@ -97,6 +102,7 @@ final apiClientProvider = Provider<ApiClient>(
 );
 
 final phoneAuthProvider = Provider<PhoneAuth>((ref) {
+  if (usesBrowserSignIn) return const UnavailablePhoneAuth();
   final api = ref.watch(apiClientProvider);
   return SwitchingPhoneAuth(
     api,
@@ -105,8 +111,14 @@ final phoneAuthProvider = Provider<PhoneAuth>((ref) {
   );
 });
 
+/// Signing in on the MGO website, where a phone cannot verify the number
+/// (Windows). Null everywhere else.
+final browserSignInProvider = Provider<BrowserSignIn?>(
+  (ref) => usesBrowserSignIn ? HttpBrowserSignIn(ref.watch(apiClientProvider)) : null,
+);
+
 final pushServiceProvider = Provider<PushService>(
-  (ref) => _isLive(ref)
+  (ref) => _isLive(ref) && !isDesktopPlatform
       ? FirebasePushService(ref.watch(apiClientProvider))
       : const NoPushService(),
 );
@@ -158,6 +170,12 @@ final configRepositoryProvider = Provider<ConfigRepository>(
   (ref) => _isLive(ref)
       ? HttpConfigRepository(ref.watch(apiClientProvider))
       : const MockConfigRepository(),
+);
+
+final metalRateRepositoryProvider = Provider<MetalRateRepository>(
+  (ref) => _isLive(ref)
+      ? HttpMetalRateRepository(ref.watch(apiClientProvider))
+      : MockMetalRateRepository(),
 );
 
 final merchantRepositoryProvider = Provider<MerchantRepository>(

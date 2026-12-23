@@ -11,7 +11,9 @@ import '../../../core/utils/phone.dart';
 import '../../../shared/widgets/buttons.dart';
 import '../../../shared/widgets/headers.dart';
 import '../../legal/presentation/legal_links.dart';
+import '../../../data/providers/repository_providers.dart';
 import '../providers/session_controller.dart';
+import 'browser_sign_in_screen.dart';
 
 /// "+91" prefixed ten digit field shared by sign-in and registration.
 class PhoneField extends StatelessWidget {
@@ -113,6 +115,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Windows has no phone sign-in: verify the number on the website instead.
+    if (ref.watch(browserSignInProvider) != null) {
+      return const BrowserSignInScreen();
+    }
     final text = Theme.of(context).textTheme;
     return PopScope(
       // Back leaves registration for sign-in rather than closing the app.

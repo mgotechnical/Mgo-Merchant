@@ -80,7 +80,8 @@ AppConfig parseAppConfig(Map<String, dynamic> data) {
             Option(
               str(grade['id']),
               '${str(grade['name'])} · '
-              '${Formatters.money(money(grade['sellingRate']))}/$unit',
+              '${Formatters.money(money(grade['customRate'] ?? grade['sellingRate']))}/$unit'
+              '${grade['customRate'] != null ? ' (your rate)' : ''}',
             ),
           );
     }

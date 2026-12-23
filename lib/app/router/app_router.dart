@@ -34,6 +34,7 @@ import '../../features/reports/presentation/reports_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
 import '../../features/settings/presentation/support_requests.dart';
 import '../../features/settings/presentation/support_screen.dart';
+import '../../features/profile/presentation/metal_rates_screen.dart';
 import '../../features/store/presentation/store_qr_screen.dart';
 import '../../features/subscription/presentation/subscription_screen.dart';
 import '../shell/shell_scaffold.dart';
@@ -126,6 +127,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         route(Routes.subscription, (_) => const SubscriptionScreen()),
       route(Routes.kyc, (_) => const KycScreen()),
       route(Routes.storeQr, (_) => const StoreQrScreen()),
+      route(Routes.metalRates, (_) => const MetalRatesScreen()),
       if (!StoreRules.promotionsRemoved) ...[
         route(Routes.promotions, (_) => const PromotionsScreen()),
         // Before the id route, which would otherwise take "new" for an id.

@@ -44,6 +44,12 @@ class ProfileScreen extends ConsumerWidget {
     ),
     (Icons.qr_code_2_rounded, Color(0xFF8A5A12), 'Store QR', Routes.storeQr),
     (
+      Icons.price_change_outlined,
+      Color(0xFF2F5D8A),
+      'My metal rates',
+      Routes.metalRates,
+    ),
+    (
       Icons.campaign_outlined,
       Color(0xFF7A2E3A),
       'Promotions',

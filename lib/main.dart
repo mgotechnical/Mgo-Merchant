@@ -5,13 +5,17 @@ import 'package:flutter_riverpod/misc.dart';
 
 import 'app/app.dart';
 import 'core/config/app_mode.dart';
+import 'core/config/desktop.dart';
 import 'core/firebase/firebase_setup.dart';
 import 'data/providers/repository_providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-  if (!isSampleMode) {
+  if (!isDesktopPlatform) {
+    await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  }
+  // Desktop signs in through the website, so it has no Firebase to set up.
+  if (!isSampleMode && !usesBrowserSignIn) {
     try {
       await setUpFirebase();
     } catch (error) {

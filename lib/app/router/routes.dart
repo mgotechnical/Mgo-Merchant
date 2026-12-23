@@ -40,6 +40,7 @@ abstract final class Routes {
   static const subscription = '/profile/subscription';
   static const kyc = '/profile/kyc';
   static const storeQr = '/profile/store-qr';
+  static const metalRates = '/profile/metal-rates';
   static const promotions = '/profile/promotions';
   static const newPromotion = '/profile/promotions/new';
   static String promotion(String id) => '/profile/promotions/$id';

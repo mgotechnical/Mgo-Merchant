@@ -7,6 +7,7 @@ class RateUsed {
     required this.rate,
     required this.perCarat,
     required this.date,
+    this.custom = false,
   });
 
   final String gradeName;
@@ -15,6 +16,9 @@ class RateUsed {
 
   /// The day MGO published the rate.
   final DateTime date;
+
+  /// True when this is the merchant's own rate, not MGO's.
+  final bool custom;
 }
 
 /// The price customers will see, worked out by the server from live rates.

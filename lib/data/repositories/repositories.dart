@@ -6,6 +6,8 @@ import '../../core/models/crm.dart';
 import '../../core/models/kyc.dart';
 import '../../core/models/listing.dart';
 import '../../core/models/merchant.dart';
+import '../../core/models/money.dart';
+import '../../core/models/metal_rate.dart';
 import '../../core/models/promotion.dart';
 import '../../core/models/pricing.dart';
 import '../../core/models/registration.dart';
@@ -58,6 +60,21 @@ abstract interface class KycRepository {
 
   /// Sends documents for verification, replacing any rejected ones.
   Future<KycRecord> submit(List<KycUpload> documents);
+}
+
+/// The merchant's own metal rates. Without one, MGO's rate is used.
+abstract interface class MetalRateRepository {
+  Future<List<MetalRateEntry>> list();
+
+  /// Saves the rate and switches it on or off. Null [rate] keeps the saved one.
+  Future<MetalRateEntry> save(
+    String gradeId, {
+    Money? rate,
+    required bool useCustom,
+  });
+
+  /// Back to MGO's rate, forgetting the merchant's own.
+  Future<MetalRateEntry> clear(String gradeId);
 }
 
 abstract interface class ConfigRepository {

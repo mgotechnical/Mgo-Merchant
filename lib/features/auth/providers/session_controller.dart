@@ -51,6 +51,10 @@ class SessionController extends Notifier<SessionState> {
     _apply(SessionState(session: session));
   }
 
+  /// The merchant signed in on the website and this app collected the session.
+  void completeBrowserSignIn(Session session) =>
+      _apply(SessionState(session: session));
+
   Future<void> refresh() async {
     final current = state.session;
     if (current == null) return;
